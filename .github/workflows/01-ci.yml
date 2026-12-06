@@ -6,8 +6,6 @@ name: 01 · CI
 # README badge, which only reflects runs of this workflow file on main.
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_call:
