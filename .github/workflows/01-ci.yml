@@ -39,6 +39,27 @@ jobs:
           }
           Write-Host 'Toutes les sources PowerShell ont un BOM UTF-8.'
 
+      - name: Verifier que les quatre manifestes partagent le meme ModuleVersion
+        run: |
+          $manifests = Get-ChildItem -Path ./PS5-Core -Recurse -File -Filter *.psd1
+          if ($manifests.Count -ne 4) {
+            Write-Host "::error::4 manifestes attendus, $($manifests.Count) trouve(s)"
+            exit 1
+          }
+          $versions = $manifests | ForEach-Object {
+            [pscustomobject]@{
+              Manifest = $_.FullName.Substring((Get-Location).Path.Length + 1)
+              Version  = (Import-PowerShellDataFile -Path $_.FullName).ModuleVersion
+            }
+          }
+          $versions | Format-Table -AutoSize | Out-String | Write-Host
+          $distinct = @($versions | Select-Object -ExpandProperty Version -Unique)
+          if ($distinct.Count -ne 1) {
+            Write-Host "::error::ModuleVersion divergent entre les manifestes : $($distinct -join ', ')"
+            exit 1
+          }
+          Write-Host "ModuleVersion commun : $($distinct[0])"
+
       - name: Installer Pester 5 et PSScriptAnalyzer
         run: |
           $PSVersionTable
