@@ -1,8 +1,12 @@
 # PS5-Core
 
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE.svg)](https://learn.microsoft.com/powershell/scripting/windows-powershell/install/installing-windows-powershell)
+[![CI](https://github.com/neuraaak/PS5-Core/actions/workflows/02-tag-sync.yml/badge.svg?branch=main)](https://github.com/neuraaak/PS5-Core/actions/workflows/02-tag-sync.yml)
+
 Bibliothèque de modules PowerShell réutilisables, pour **Windows PowerShell 5.1**.
 
-Portage de [PS7-Core](../PS7-Core) pour les scripts qui **sont lancés** par
+Portage de [PS7-Core](https://github.com/neuraaak/PS7-Core) pour les scripts qui **sont lancés** par
 Windows PowerShell 5.1, indépendamment de ce qui est installé sur la machine :
 double-clic sur un `.ps1`, `.cmd`, tâche planifiée, SCCM, GPO — autant de
 mécanismes qu'on ne contrôle pas et qui retombent sur `powershell.exe`, même
@@ -305,6 +309,24 @@ même `ModuleVersion` et bougent ensemble. Les sous-modules ne s'expédient jama
 seuls, donc une version propre à chacun ne renseignerait personne et ne ferait
 que dériver. `ModuleVersion` fait foi ; les blocs `.NOTES` ne portent pas de
 numéro, et l'historique cumulatif vit dans le seul `ReleaseNotes` de la racine.
+
+## Release
+
+1. Monter la version des quatre manifestes en une commande :
+
+   ```powershell
+   .\scripts\Update-Version.ps1 -Version 1.3.0
+   ```
+
+2. Compléter `CHANGELOG.md` (et `ReleaseNotes` du manifeste racine), puis
+   fusionner sur `main`.
+3. Le workflow `02-tag-sync` rejoue la CI puis, si le tag `v1.3.0` n'existe
+   pas encore, le crée et publie la GitHub Release correspondante (notes
+   générées par git-cliff depuis le tag précédent). Sans changement de
+   version, la fusion ne publie rien.
+
+Aucune publication sur la PowerShell Gallery : les versions ne sont
+distribuées que par les GitHub Releases.
 
 ## Ajouter une fonction
 

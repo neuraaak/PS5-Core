@@ -1,0 +1,87 @@
+name: 01 · CI
+
+# Quality gate (BOM, PSScriptAnalyzer, Pester) under Windows PowerShell 5.1.
+# Runs on PRs and on push to main, and as the release gate via workflow_call
+# from 02-tag-sync. The bare `push` trigger is kept on purpose: it feeds the
+# README badge, which only reflects runs of this workflow file on main.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Windows PowerShell 5.1
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verifier le BOM UTF-8 des sources PowerShell
+        run: |
+          $missing = Get-ChildItem -Recurse -File -Include *.ps1, *.psm1, *.psd1 |
+            Where-Object {
+              $b = [System.IO.File]::ReadAllBytes($_.FullName)
+              -not ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)
+            }
+          if ($missing) {
+            $missing | ForEach-Object { Write-Host "::error file=$($_.FullName)::BOM UTF-8 absent" }
+            exit 1
+          }
+          Write-Host 'Toutes les sources PowerShell ont un BOM UTF-8.'
+
+      - name: Verifier que les quatre manifestes partagent le meme ModuleVersion
+        run: |
+          $manifests = Get-ChildItem -Path ./PS5-Core -Recurse -File -Filter *.psd1
+          if ($manifests.Count -ne 4) {
+            Write-Host "::error::4 manifestes attendus, $($manifests.Count) trouve(s)"
+            exit 1
+          }
+          $versions = $manifests | ForEach-Object {
+            [pscustomobject]@{
+              Manifest = $_.FullName.Substring((Get-Location).Path.Length + 1)
+              Version  = (Import-PowerShellDataFile -Path $_.FullName).ModuleVersion
+            }
+          }
+          $versions | Format-Table -AutoSize | Out-String | Write-Host
+          $distinct = @($versions | Select-Object -ExpandProperty Version -Unique)
+          if ($distinct.Count -ne 1) {
+            Write-Host "::error::ModuleVersion divergent entre les manifestes : $($distinct -join ', ')"
+            exit 1
+          }
+          Write-Host "ModuleVersion commun : $($distinct[0])"
+
+      - name: Installer Pester 5 et PSScriptAnalyzer
+        run: |
+          $PSVersionTable
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser | Out-Null
+          Install-Module Pester -MinimumVersion 5.0.0 -Force -Scope CurrentUser -SkipPublisherCheck
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser -SkipPublisherCheck
+
+      - name: PSScriptAnalyzer (echec sur Error uniquement)
+        run: |
+          $results = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
+          $results | Format-Table -AutoSize RuleName, Severity, ScriptName, Line, Message | Out-String -Width 4096 | Write-Host
+          $errors = @($results | Where-Object Severity -eq 'Error')
+          if ($errors.Count -gt 0) {
+            Write-Host "::error::$($errors.Count) remontee(s) de severite Error"
+            exit 1
+          }
+
+      - name: Pester
+        run: |
+          Import-Module Pester -MinimumVersion 5.0.0
+          $config = New-PesterConfiguration
+          $config.Run.Path = './tests'
+          $config.Run.Exit = $true
+          $config.Output.Verbosity = 'Detailed'
+          $config.TestResult.Enabled = $true
+          Invoke-Pester -Configuration $config
