@@ -14,11 +14,17 @@ projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 - Intégration continue GitHub Actions sous Windows PowerShell 5.1 :
   vérification du BOM, PSScriptAnalyzer, Pester.
 - Dependabot pour les GitHub Actions.
+- Flux de release versionné : `scripts/Update-Version.ps1` monte `ModuleVersion`
+  des quatre manifestes, la CI vérifie qu'ils concordent, et le workflow
+  `02-tag-sync` crée le tag `vX.Y.Z` et la GitHub Release (notes git-cliff) à
+  chaque fusion sur `main` qui introduit une nouvelle version.
 - `CHANGELOG.md` et `SECURITY.md`.
 
 ### Modifié
 
-- README : badges, lien absolu vers PS7-Core.
+- README : badges, lien absolu vers PS7-Core, section Release.
+- Workflow CI renommé `01-ci.yml`, réutilisable (`workflow_call`), actions
+  épinglées par SHA.
 
 ## [1.2.0]
 
