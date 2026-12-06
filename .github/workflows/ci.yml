@@ -58,5 +58,4 @@ jobs:
           $config.Run.Exit = $true
           $config.Output.Verbosity = 'Detailed'
           $config.TestResult.Enabled = $true
-          $config.CI.Enabled = $true
           Invoke-Pester -Configuration $config
