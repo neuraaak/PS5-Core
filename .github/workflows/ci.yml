@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Windows PowerShell 5.1
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verifier le BOM UTF-8 des sources PowerShell
+        run: |
+          $missing = Get-ChildItem -Recurse -File -Include *.ps1, *.psm1, *.psd1 |
+            Where-Object {
+              $b = [System.IO.File]::ReadAllBytes($_.FullName)
+              -not ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)
+            }
+          if ($missing) {
+            $missing | ForEach-Object { Write-Host "::error file=$($_.FullName)::BOM UTF-8 absent" }
+            exit 1
+          }
+          Write-Host 'Toutes les sources PowerShell ont un BOM UTF-8.'
+
+      - name: Installer Pester 5 et PSScriptAnalyzer
+        run: |
+          $PSVersionTable
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser | Out-Null
+          Install-Module Pester -MinimumVersion 5.0.0 -Force -Scope CurrentUser -SkipPublisherCheck
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser -SkipPublisherCheck
+
+      - name: PSScriptAnalyzer (echec sur Error uniquement)
+        run: |
+          $results = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
+          $results | Format-Table -AutoSize RuleName, Severity, ScriptName, Line, Message | Out-String -Width 4096 | Write-Host
+          $errors = @($results | Where-Object Severity -eq 'Error')
+          if ($errors.Count -gt 0) {
+            Write-Host "::error::$($errors.Count) remontee(s) de severite Error"
+            exit 1
+          }
+
+      - name: Pester
+        run: |
+          Import-Module Pester -MinimumVersion 5.0.0
+          $config = New-PesterConfiguration
+          $config.Run.Path = './tests'
+          $config.Run.Exit = $true
+          $config.Output.Verbosity = 'Detailed'
+          $config.TestResult.Enabled = $true
+          $config.CI.Enabled = $true
+          Invoke-Pester -Configuration $config
