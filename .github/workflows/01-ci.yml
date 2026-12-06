@@ -1,10 +1,17 @@
-name: CI
+name: 01 · CI
+
+# Quality gate (BOM, PSScriptAnalyzer, Pester) under Windows PowerShell 5.1.
+# Runs on PRs and on push to main, and as the release gate via workflow_call
+# from 02-tag-sync. The bare `push` trigger is kept on purpose: it feeds the
+# README badge, which only reflects runs of this workflow file on main.
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
