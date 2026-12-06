@@ -1,8 +1,12 @@
 # PS5-Core
 
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE.svg)](https://learn.microsoft.com/powershell/scripting/windows-powershell/install/installing-windows-powershell)
+[![CI](https://github.com/neuraaak/PS5-Core/actions/workflows/ci.yml/badge.svg)](https://github.com/neuraaak/PS5-Core/actions/workflows/ci.yml)
+
 Bibliothèque de modules PowerShell réutilisables, pour **Windows PowerShell 5.1**.
 
-Portage de [PS7-Core](../PS7-Core) pour les scripts qui **sont lancés** par
+Portage de [PS7-Core](https://github.com/neuraaak/PS7-Core) pour les scripts qui **sont lancés** par
 Windows PowerShell 5.1, indépendamment de ce qui est installé sur la machine :
 double-clic sur un `.ps1`, `.cmd`, tâche planifiée, SCCM, GPO — autant de
 mécanismes qu'on ne contrôle pas et qui retombent sur `powershell.exe`, même
