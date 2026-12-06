@@ -2,7 +2,7 @@
 
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE.svg)](https://learn.microsoft.com/powershell/scripting/windows-powershell/install/installing-windows-powershell)
-[![CI](https://github.com/neuraaak/PS5-Core/actions/workflows/01-ci.yml/badge.svg)](https://github.com/neuraaak/PS5-Core/actions/workflows/01-ci.yml)
+[![CI](https://github.com/neuraaak/PS5-Core/actions/workflows/02-tag-sync.yml/badge.svg?branch=main)](https://github.com/neuraaak/PS5-Core/actions/workflows/02-tag-sync.yml)
 
 Bibliothèque de modules PowerShell réutilisables, pour **Windows PowerShell 5.1**.
 
