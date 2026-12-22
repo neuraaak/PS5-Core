@@ -16,7 +16,7 @@
 # Git ne peut pas l'imposer : le BOM fait partie du CONTENU, pas des attributs.
 # Il est donc preserve tel quel, mais rien ici ne l'ajoutera s'il manque, et
 # working-tree-encoding=UTF-8 serait un no-op (UTF-8 est deja l'encodage interne
-# de git). La verification reste manuelle, ou a la charge de l'editeur.
+# de git). C'est scripts/Invoke-Check.ps1 qui le verifie, en local et en CI.
 
 # Documentation : LF, c'est ce qu'attendent les rendus web.
 *.md text eol=lf

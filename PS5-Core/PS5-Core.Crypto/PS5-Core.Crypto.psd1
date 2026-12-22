@@ -5,7 +5,7 @@
     # Version number of this module. Single source of truth for the whole
     # library: the four manifests move together. The submodules never ship on
     # their own, so a version of their own would inform nobody and only drift.
-    ModuleVersion     = '1.2.0'
+    ModuleVersion     = '1.2.1'
 
     # ID used to uniquely identify this module
     GUID              = '5a4b9a39-febe-4096-b60e-4ebaac9882a4'
@@ -51,8 +51,8 @@
     PrivateData       = @{
         PSData = @{
             Tags       = @('Crypto', 'Hash', 'SHA256', 'MD5', 'Security')
-            LicenseUri = ''
-            ProjectUri = ''
+            LicenseUri = 'https://github.com/neuraaak/PS5-Core/blob/main/LICENSE'
+            ProjectUri = 'https://github.com/neuraaak/PS5-Core'
         }
     }
 }

@@ -16,8 +16,8 @@
     `catch` sur leur propre ligne), 4 espaces. Ce n'est pas un gout : c'est ce
     que fait deja tout le code de ce depot.
 
-    Jumeau : PS7-Core/PSScriptAnalyzerSettings.psd1. Les deux fichiers sont
-    identiques a UNE regle pres, PSUseBOMForUnicodeEncodedFile — voir plus bas.
+    Jumeau : PS7-Core/PSScriptAnalyzerSettings.psd1. Les deux depots
+    appliquent les memes regles, PSUseBOMForUnicodeEncodedFile comprise.
 #>
 
 @{
@@ -59,7 +59,7 @@
     #   PSReviewUnusedParameter           signale un parametre mort.
     #   PSUseDeclaredVarsMoreThanAssignments  variable assignee jamais relue.
 
-    # PSUseBOMForUnicodeEncodedFile est ACTIVE ici, contrairement a PS7-Core :
+    # PSUseBOMForUnicodeEncodedFile est ACTIVE ici, comme dans PS7-Core :
     # sans BOM, Windows PowerShell 5.1 lit les .ps1 en ANSI et corrompt les
     # accents. Le depot est deja a 0 remontee sur cette regle - elle sert de
     # garde-fou, pas de dette.

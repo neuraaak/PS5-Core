@@ -5,7 +5,7 @@
     # Version number of this module. Single source of truth for the whole
     # library: the four manifests move together. The submodules never ship on
     # their own, so a version of their own would inform nobody and only drift.
-    ModuleVersion     = '1.2.0'
+    ModuleVersion     = '1.2.1'
 
     # ID used to uniquely identify this module
     GUID              = '72f309e7-8582-4cb1-8fe9-202e71a4cc43'
@@ -71,10 +71,19 @@
     # Private data to pass to the module specified in RootModule/ModuleToProcess
     PrivateData       = @{
         PSData = @{
-            Tags         = @('PowerShell', 'Utilities', 'UI', 'Crypto', 'Runtime', 'Core', 'WindowsPowerShell')
-            LicenseUri   = ''
-            ProjectUri   = ''
+            Tags         = @('PowerShell', 'Utilities', 'UI', 'Crypto', 'Runtime', 'Core', 'WindowsPowerShell', 'PSEdition_Desktop', 'PSEdition_Core', 'Windows')
+            LicenseUri   = 'https://github.com/neuraaak/PS5-Core/blob/main/LICENSE'
+            ProjectUri   = 'https://github.com/neuraaak/PS5-Core'
             ReleaseNotes = @'
+1.2.1
+- Premiere version publiee sur la PowerShell Gallery. Aucun changement de code.
+- Manifestes : LicenseUri et ProjectUri renseignes.
+
+1.2.0
+- PS5-Core.UI : Read-Confirmation, Read-TextInput et Start-Spinner, portes
+  depuis PS7-Core.
+- PS5-Core.Runtime : la journalisation n'herite plus d'un -WhatIf de l'appelant.
+
 1.1.0
 - PS5-Core.Runtime : logging fichier opt-in (Initialize-Logging, Write-Log,
   Get-LogContext), surface identique a PS7-Core.
