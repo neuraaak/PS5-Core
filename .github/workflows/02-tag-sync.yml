@@ -1,18 +1,14 @@
 name: 02 · Tag Sync
 
-# Release orchestrator. On push to main it runs CI as the release gate, decides
-# a three-state `tag_action` (create | skip | preview), then on `create` pushes
-# the annotated tag vX.Y.Z and publishes the matching GitHub Release, whose
-# notes come from git-cliff (commits since the previous tag).
+# CI gate -> immutable tag + GitHub Release -> dispatch 03 as a separate run.
+# GITHUB_TOKEN tag pushes do not trigger workflows, but workflow_dispatch does.
+# 03 owns the package build and the PowerShell Gallery upload.
 #
-# Version source of truth: ModuleVersion in PS5-Core/PS5-Core.psd1 (01-ci
-# checks that the four manifests agree). Bump it with scripts/Update-Version.ps1.
+# Version source of truth: ModuleVersion in PS5-Core/PS5-Core.psd1 (01-ci checks
+# that the four manifests agree). Bump it with scripts/Update-Version.ps1; a
+# merge that keeps the version shows `skip` and releases nothing.
 #
-# The tag is pushed BEFORE the release is created, so a release that failed
-# shows `skip` on a re-run of this workflow. Recovery is manual:
-#   gh release create vX.Y.Z --verify-tag --notes-file <notes>
-#
-# No PSGallery publishing: GitHub Releases only.
+# Recovery steps are in .github/workflows/README.md.
 
 on:
   push:
@@ -63,11 +59,10 @@ jobs:
         id: gate
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          REF: ${{ github.ref }}
         run: |
           TAG_NAME="v$VERSION"
           echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
-          if [ "$REF" != "refs/heads/main" ]; then
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "tag_action=preview" >> "$GITHUB_OUTPUT"
             echo "Off main -> preview (dry-run, nothing mutating)"
           elif git rev-parse -q --verify "refs/tags/$TAG_NAME" >/dev/null; then
@@ -85,9 +80,9 @@ jobs:
         uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
         with:
           config: cliff.toml
-          args: --unreleased --tag ${{ steps.gate.outputs.tag_name }} --strip header
+          args: --unreleased --tag ${{ steps.gate.outputs.tag_name }} --strip all
         env:
-          OUTPUT: release-notes.md
+          OUTPUT: RELEASE_NOTES.md
 
       - name: Configure git
         if: steps.gate.outputs.tag_action == 'create'
@@ -101,12 +96,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ steps.gate.outputs.tag_name }}
         run: |
+          if [ ! -s RELEASE_NOTES.md ]; then
+            echo "No conventional commit since the previous tag." > RELEASE_NOTES.md
+          fi
           git tag -a "$TAG_NAME" -m "PS5-Core $TAG_NAME" # immutable: never force-pushed
           git push origin "refs/tags/$TAG_NAME"
           gh release create "$TAG_NAME" \
             --verify-tag \
             --title "PS5-Core $TAG_NAME" \
-            --notes-file release-notes.md
+            --notes-file RELEASE_NOTES.md
           echo "Tag and release published: $TAG_NAME"
 
       - name: Summary
@@ -120,9 +118,41 @@ jobs:
             echo "- **Action**: $TAG_ACTION"
             echo "- **Version**: $VERSION"
             echo "- **Tag**: $TAG_NAME"
-            if [ -f release-notes.md ]; then
-              echo ""
+            if [ -s RELEASE_NOTES.md ]; then
+              echo
               echo "### Release notes"
-              cat release-notes.md
+              echo
+              cat RELEASE_NOTES.md
             fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Dispatch publish
+    needs: tag-sync
+    if: needs.tag-sync.outputs.tag_action != 'skip'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # dispatch 03 with the automatically supplied GITHUB_TOKEN
+    steps:
+      - name: Create publish workflow run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG_ACTION: ${{ needs.tag-sync.outputs.tag_action }}
+          VERSION: ${{ needs.tag-sync.outputs.version }}
+          TAG_NAME: ${{ needs.tag-sync.outputs.tag_name }}
+          SOURCE_REF: ${{ github.ref_name }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          if [ "$TAG_ACTION" = "create" ]; then
+            TARGET_REF="$TAG_NAME"
+          else
+            TARGET_REF="$SOURCE_REF"
+          fi
+          gh workflow run 03-publish.yml --repo "$GH_REPO" --ref "$TARGET_REF" \
+            -f tag_action="$TAG_ACTION" -f version="$VERSION" -f expected_sha="$EXPECTED_SHA"
+          {
+            echo "### Publish workflow dispatched"
+            echo "03 runs separately on $TARGET_REF ($TAG_ACTION). Its result determines publication success."
           } >> "$GITHUB_STEP_SUMMARY"

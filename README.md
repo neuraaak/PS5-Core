@@ -1,8 +1,11 @@
 # PS5-Core
 
-[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
-[![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE.svg)](https://learn.microsoft.com/powershell/scripting/windows-powershell/install/installing-windows-powershell)
-[![CI](https://github.com/neuraaak/PS5-Core/actions/workflows/02-tag-sync.yml/badge.svg?branch=main)](https://github.com/neuraaak/PS5-Core/actions/workflows/02-tag-sync.yml)
+[![PSGallery version](https://img.shields.io/powershellgallery/v/PS5-Core?style=flat&label=PSGallery&logo=powershell&logoColor=white&cacheSeconds=900)](https://www.powershellgallery.com/packages/PS5-Core)
+[![PowerShell versions](https://img.shields.io/badge/PowerShell-5.1-5391FE?style=flat&logo=powershell&logoColor=white&cacheSeconds=900)](https://learn.microsoft.com/powershell/scripting/windows-powershell/install/installing-windows-powershell)
+[![License](https://img.shields.io/badge/license-MIT-green?style=flat&logo=github&logoColor=white&cacheSeconds=900)](https://github.com/neuraaak/PS5-Core/blob/main/LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/neuraaak/PS5-Core/02-tag-sync.yml?branch=main&style=flat&label=ci&logo=githubactions&logoColor=white&cacheSeconds=900)](https://github.com/neuraaak/PS5-Core/actions/workflows/02-tag-sync.yml?query=branch%3Amain)
+[![linter](https://img.shields.io/badge/linter-PSScriptAnalyzer-5391FE?style=flat&logoColor=white&cacheSeconds=900)](https://github.com/PowerShell/PSScriptAnalyzer)
+[![tests](https://img.shields.io/badge/tests-Pester-0A9EDC?style=flat&logoColor=white&cacheSeconds=900)](https://github.com/pester/Pester)
 
 Bibliothèque de modules PowerShell réutilisables, pour **Windows PowerShell 5.1**.
 
@@ -135,10 +138,47 @@ Deux conséquences directes :
   `Documents\WindowsPowerShell\Modules`, et non `Documents\PowerShell\Modules`
   que Windows PowerShell ignore. Voir la section Installation.
 
+## Installation
+
+Depuis la [PowerShell Gallery](https://www.powershellgallery.com/packages/PS5-Core) :
+
+```powershell
+Install-Module -Name PS5-Core -Scope CurrentUser
+```
+
+Le module est alors sur `PSModulePath` : `Import-Module PS5-Core` suffit, et un
+script peut déclarer sa version minimale en tête, sans contrôle après l'import :
+
+```powershell
+#Requires -Modules @{ ModuleName = 'PS5-Core'; ModuleVersion = '1.2.1' }
+```
+
+### Sans accès à la PowerShell Gallery
+
+Chaque [release GitHub](https://github.com/neuraaak/PS5-Core/releases) porte le même package
+`PS5-Core.<version>.nupkg`, à partir de la 1.2.1. C'est une archive zip :
+
+```powershell
+$version = '1.2.1'
+$modules = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules'
+
+Unblock-File ".\PS5-Core.$version.nupkg"
+Copy-Item ".\PS5-Core.$version.nupkg" ".\PS5-Core.$version.zip"
+Expand-Archive ".\PS5-Core.$version.zip" -DestinationPath "$modules\PS5-Core\$version"
+```
+
+### Depuis un clone
+
+Pour développer, ou suivre `main` : le projet consommateur porte son propre
+script d'installation — un clone hors dossier synchronisé, puis une jonction de
+répertoire vers `PS5-Core/`. C'est le cas décrit dans
+[Utilisation](#utilisation).
+
 ## Utilisation
 
-Le dossier **parent** de `PS5-Core/` va sur `PSModulePath`, puis un import
-unique — `NestedModules` charge les trois sous-modules :
+Après une installation depuis la PowerShell Gallery, `Import-Module PS5-Core`
+suffit. Depuis un clone, le dossier **parent** de `PS5-Core/` va d'abord sur
+`PSModulePath`. Dans les deux cas l'import est unique — `NestedModules` charge les trois sous-modules :
 
 ```powershell
 $env:PSModulePath += ";<dossier parent de PS5-Core>"
@@ -150,7 +190,7 @@ Import-Module PS5-Core
 > atteindre :
 > `(Get-Module PS5-Core).NestedModules | Where-Object Name -eq 'PS5-Core.UI'`.
 
-Dans un script, épingler la version **après** l'import :
+Dans un script qui utilise un clone, épingler la version **après** l'import :
 
 ```powershell
 #Requires -Version 5.1
@@ -165,7 +205,7 @@ if ($ps5Core.Version -lt [version]'1.0.0') {
 }
 ```
 
-> **N'utilisez pas `#Requires -Modules`.** La directive est évaluée *avant* le
+> **Avec un clone, n'utilisez pas `#Requires -Modules`.** La directive est évaluée *avant* le
 > corps du script, donc avant que celui-ci ait complété `PSModulePath` : avec
 > une liaison par jonction elle échoue systématiquement. Le contrôle se fait
 > après l'import, et **hors du `try`** — sinon une version insuffisante serait
@@ -175,13 +215,6 @@ if ($ps5Core.Version -lt [version]'1.0.0') {
 aussi sous PowerShell 7. `PowerShellVersion = '5.1'` est un plancher, pas un
 plafond. C'est ce qui permet de comparer les deux stratégies de progression sur
 un seul poste.
-
-## Installation
-
-PS5-Core ne s'installe pas lui-même : le bootstrap ne peut pas vivre dans le
-dépôt qu'il doit cloner. **C'est au projet consommateur** de porter son script
-d'installation — un clone hors dossier synchronisé, puis une jonction de
-répertoire vers `PS5-Core/`.
 
 ## Fonctions exportées
 
@@ -269,30 +302,30 @@ style d'animation Spectre.
 
 ### Logging fichier
 
-Le logging est **opt-in** : tant que `Initialize-Logging` n'a pas ete
-appele, rien n'est ecrit et aucun fichier n'est cree.
+Le logging est **opt-in** : tant que `Initialize-Logging` n'a pas été
+appelé, rien n'est écrit et aucun fichier n'est créé.
 
 ```powershell
 Import-Module PS5-Core
 Initialize-Logging -Path "$env:LOCALAPPDATA\MonScript\run.log"
 
-Write-StatusMessage "Traitement demarre" -Type Info   # affiche ET logue
-Write-Log -Message "detail interne" -Level Debug      # logue seulement
+Write-StatusMessage "Traitement démarré" -Type Info   # affiche ET logue
+Write-Log -Message "détail interne" -Level Debug      # logue seulement
 ```
 
-| Fonction | Role |
+| Fonction | Rôle |
 | --- | --- |
 | `Initialize-Logging -Path <f> [-MinimumLevel <n>]` | Active le log. Peut lever si le chemin est inutilisable. |
-| `Write-Log -Message <m> [-Level <n>]` | Ecrit une ligne. Ne leve jamais. |
-| `Get-LogContext` | Etat courant : `Enabled`, `Path`, `MinimumLevel`. |
+| `Write-Log -Message <m> [-Level <n>]` | Écrit une ligne. Ne lève jamais. |
+| `Get-LogContext` | État courant : `Enabled`, `Path`, `MinimumLevel`. |
 
-Niveaux : `Debug` < `Info` (defaut) < `Warning` < `Error`.
+Niveaux : `Debug` < `Info` (défaut) < `Warning` < `Error`.
 
 `Write-StatusMessage` et `Write-Header` alimentent le log automatiquement.
 `Write-ProgressBar` non : la progression noierait la trace.
 
-Il n'y a **pas de rotation** : pour un fichier par execution, mettre un
-horodatage dans le `-Path`. Un echec d'ecriture desactive le log et emet un
+Il n'y a **pas de rotation** : pour un fichier par exécution, mettre un
+horodatage dans le `-Path`. Un échec d'écriture désactive le log et émet un
 avertissement, sans interrompre le script.
 
 ## Encodage des fichiers source
@@ -310,23 +343,23 @@ seuls, donc une version propre à chacun ne renseignerait personne et ne ferait
 que dériver. `ModuleVersion` fait foi ; les blocs `.NOTES` ne portent pas de
 numéro, et l'historique cumulatif vit dans le seul `ReleaseNotes` de la racine.
 
-## Release
+## Publication
 
 1. Monter la version des quatre manifestes en une commande :
 
    ```powershell
-   .\scripts\Update-Version.ps1 -Version 1.3.0
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Update-Version.ps1 -Version 1.3.0
    ```
 
-2. Compléter `CHANGELOG.md` (et `ReleaseNotes` du manifeste racine), puis
-   fusionner sur `main`.
-3. Le workflow `02-tag-sync` rejoue la CI puis, si le tag `v1.3.0` n'existe
-   pas encore, le crée et publie la GitHub Release correspondante (notes
-   générées par git-cliff depuis le tag précédent). Sans changement de
-   version, la fusion ne publie rien.
+2. Décrire la version dans `CHANGELOG.md` et dans `ReleaseNotes` du manifeste
+   racine (affiché par la PowerShell Gallery). La CI refuse un oubli.
+3. Fusionner sur `main`. Si le tag `vX.Y.Z` n'existe pas encore, `02-tag-sync`
+   le crée avec la release GitHub, puis `03-publish` publie le module sur la
+   PowerShell Gallery et joint le `.nupkg` à la release. Une fusion sans
+   changement de version ne publie rien.
 
-Aucune publication sur la PowerShell Gallery : les versions ne sont
-distribuées que par les GitHub Releases.
+Une version publiée ne peut pas être remplacée. Détails et reprise sur échec :
+[.github/workflows/README.md](.github/workflows/README.md).
 
 ## Ajouter une fonction
 
@@ -334,6 +367,14 @@ Mettre à jour `FunctionsToExport` du `.psd1` **du sous-module et de la
 racine** — sinon la fonction n'est pas visible à l'import.
 
 ## Tests
+
+Les contrôles de la CI, en une commande :
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Invoke-Check.ps1
+```
+
+La suite complète, plus large, se lance à part :
 
 ```powershell
 .\tests\Test-PS5Core.ps1                        # suite automatisée, stratégie Bar
@@ -372,6 +413,10 @@ C'est ce volet qui doit trancher la stratégie par défaut. Aucune assertion ne
 sait répondre à « est-ce que ça s'affiche proprement » — seul un humain devant
 une vraie console le peut.
 
+## Contribuer
+
+Voir [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Licence
 
-MIT
+[MIT](LICENSE)

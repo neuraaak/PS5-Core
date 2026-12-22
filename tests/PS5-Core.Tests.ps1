@@ -48,6 +48,13 @@ Describe 'Manifestes' {
         { Test-ModuleManifest -Path $Path -ErrorAction Stop } | Should -Not -Throw
     }
 
+    It '<Name> renseigne la licence et le projet' -TestCases $Manifests {
+        param($Path)
+        $data = (Import-PowerShellDataFile -LiteralPath $Path).PrivateData.PSData
+        $data.LicenseUri | Should -Not -BeNullOrEmpty
+        $data.ProjectUri | Should -Not -BeNullOrEmpty
+    }
+
     It 'le depot contient les 4 manifestes attendus' {
         $Manifests.Count | Should -Be 4
     }

@@ -11,8 +11,9 @@
 
 Merci de **ne pas** ouvrir d'issue publique pour une faille de sécurité.
 
-Utilisez le signalement privé de GitHub (*Private Vulnerability Reporting*) :
-onglet **Security** du dépôt, puis **Report a vulnerability**.
+Utilisez le signalement privé de GitHub :
+onglet **Security** du dépôt, puis **Report a vulnerability**
+([lien direct](https://github.com/neuraaak/PS5-Core/security/advisories/new)).
 
 Indiquez si possible la version concernée, les étapes de reproduction et
-l'impact estimé. Une réponse vous sera apportée dans les meilleurs délais.
+l'impact estimé. Une première réponse est visée sous 7 jours.
