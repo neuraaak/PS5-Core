@@ -1,8 +1,8 @@
-# Artefacts de test
+# Test artifacts
 .tmp/
 *.log
 
-# Windows / editeurs
+# Windows / editors
 Thumbs.db
 desktop.ini
 .vscode/
@@ -10,8 +10,8 @@ desktop.ini
 # JetBrains
 .idea/
 
-# Plans et specs de travail (superpowers)
+# Working plans and specs (superpowers)
 .superpowers/
 
-# Package construit par scripts/Build-Package.ps1
+# Package built by scripts/Build-Package.ps1
 dist/

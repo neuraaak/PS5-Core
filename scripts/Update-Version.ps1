@@ -1,19 +1,19 @@
 ﻿<#
 .SYNOPSIS
-    Met à jour ModuleVersion dans les quatre manifestes de PS5-Core.
+    Updates ModuleVersion in the four PS5-Core manifests.
 
 .DESCRIPTION
-    ModuleVersion de PS5-Core.psd1 est la source de vérité de la version, et
-    les trois sous-modules portent le même numéro. Ce script réécrit la ligne
-    ModuleVersion des quatre manifestes en une fois, en conservant leur
-    encodage (UTF-8 avec BOM) et leurs fins de ligne (CRLF).
+    ModuleVersion in PS5-Core.psd1 is the source of truth for the version, and
+    the three submodules carry the same number. This script rewrites the
+    ModuleVersion line of the four manifests at once, preserving their encoding
+    (UTF-8 with BOM) and their line endings (CRLF).
 
-    Il ne touche ni au CHANGELOG ni à ReleaseNotes : ces textes restent à
-    rédiger à la main. La fusion sur main crée ensuite le tag vX.Y.Z et la
-    GitHub Release (workflow 02-tag-sync).
+    It touches neither the CHANGELOG nor ReleaseNotes: those texts are still
+    written by hand. Merging into main then creates the vX.Y.Z tag and the
+    GitHub Release (02-tag-sync workflow).
 
 .PARAMETER Version
-    Nouvelle version, au format X.Y.Z (versionnage sémantique, sans suffixe).
+    New version, in X.Y.Z format (semantic versioning, no suffix).
 
 .EXAMPLE
     .\scripts\Update-Version.ps1 -Version 1.3.0
@@ -41,20 +41,20 @@ $manifests = @(
     'PS5-Core.Crypto\PS5-Core.Crypto.psd1'
 ) | ForEach-Object { Join-Path -Path $moduleRoot -ChildPath $_ }
 
-# Lecture et écriture explicites en UTF-8 avec BOM : Set-Content -Encoding UTF8
-# ajoute bien un BOM sous 5.1, mais réécrit aussi les fins de ligne.
+# Explicit reads and writes in UTF-8 with BOM: Set-Content -Encoding UTF8 does add
+# a BOM under 5.1, but also rewrites the line endings.
 $utf8Bom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $true
 $pattern = "(?m)^(\s*ModuleVersion\s*=\s*)'[^']*'"
 
-# Tout valider avant d'écrire quoi que ce soit : pas de mise à jour partielle.
+# Validate everything before writing anything: no partial update.
 $updates = foreach ($path in $manifests) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-        throw "Manifeste introuvable : $path"
+        throw "Manifest not found: $path"
     }
     $content = [System.IO.File]::ReadAllText($path, $utf8Bom)
     $count = ([regex]::Matches($content, $pattern)).Count
     if ($count -ne 1) {
-        throw "Ligne ModuleVersion attendue une seule fois dans $path, trouvée $count fois."
+        throw "ModuleVersion line expected exactly once in $path, found $count time(s)."
     }
     [pscustomobject]@{
         Path    = $path
@@ -65,6 +65,6 @@ $updates = foreach ($path in $manifests) {
 foreach ($update in $updates) {
     if ($PSCmdlet.ShouldProcess($update.Path, "ModuleVersion = '$Version'")) {
         [System.IO.File]::WriteAllText($update.Path, $update.Content, $utf8Bom)
-        Write-Host "Mis à jour : $($update.Path)"
+        Write-Host "Updated: $($update.Path)"
     }
 }

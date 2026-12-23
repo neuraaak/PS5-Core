@@ -1,27 +1,27 @@
-# Normalisation par defaut : git decide, stockage en LF.
+# Default normalization: git decides, stored as LF.
 * text=auto
 
-# Sources PowerShell : CRLF garanti dans l'arbre de travail, quelle que soit la
-# configuration core.autocrlf du poste qui clone. Windows PowerShell 5.1 lit du
-# LF sans broncher, mais l'outillage Windows historique (Bloc-notes, editeurs
-# de scripts, conhost) ne le fait pas toujours, et ce depot ne cible que 5.1.
+# PowerShell sources: CRLF guaranteed in the working tree, whatever the
+# core.autocrlf setting of the cloning machine. Windows PowerShell 5.1 reads LF
+# without complaint, but legacy Windows tooling (Notepad, script editors,
+# conhost) does not always, and this repository only targets 5.1.
 *.ps1  text eol=crlf
 *.psm1 text eol=crlf
 *.psd1 text eol=crlf
 
-# ATTENTION - encodage. Les sources doivent rester en UTF-8 AVEC BOM : sans lui,
-# Windows PowerShell 5.1 lit un .ps1 comme de l'ANSI et corrompt les caracteres
-# accentues jusque dans les chaines litterales.
+# WARNING - encoding. The sources must stay in UTF-8 WITH BOM: without it,
+# Windows PowerShell 5.1 reads a .ps1 as ANSI and corrupts non-ASCII characters,
+# including in string literals.
 #
-# Git ne peut pas l'imposer : le BOM fait partie du CONTENU, pas des attributs.
-# Il est donc preserve tel quel, mais rien ici ne l'ajoutera s'il manque, et
-# working-tree-encoding=UTF-8 serait un no-op (UTF-8 est deja l'encodage interne
-# de git). C'est scripts/Invoke-Check.ps1 qui le verifie, en local et en CI.
+# Git cannot enforce it: the BOM is part of the CONTENT, not of the attributes.
+# It is therefore preserved as is, but nothing here will add it if it is missing,
+# and working-tree-encoding=UTF-8 would be a no-op (UTF-8 is already git's
+# internal encoding). scripts/Invoke-Check.ps1 checks it, locally and in CI.
 
-# Documentation : LF, c'est ce qu'attendent les rendus web.
+# Documentation: LF, which is what web renderers expect.
 *.md text eol=lf
 
-# Fichiers a ne jamais convertir.
+# Files that must never be converted.
 *.png binary
 *.jpg binary
 *.ico binary

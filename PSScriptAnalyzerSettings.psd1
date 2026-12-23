@@ -1,74 +1,75 @@
 ﻿<#
-    Configuration PSScriptAnalyzer de PS5-Core.
+    PSScriptAnalyzer configuration for PS5-Core.
 
-    Detectee automatiquement par l'extension PowerShell de VS Code : c'est la
-    valeur par defaut de `powershell.scriptAnalysis.settingsPath`, a condition
-    d'ouvrir CE dossier comme racine du workspace. Si le workspace ouvert est
-    E:\dev\powershell (les deux depots a la fois), pointer explicitement :
+    Detected automatically by the VS Code PowerShell extension: it is the default
+    value of `powershell.scriptAnalysis.settingsPath`, provided THIS folder is
+    opened as the workspace root. If the open workspace is E:\dev\powershell
+    (both repositories at once), point to it explicitly:
 
         "powershell.scriptAnalysis.settingsPath": "PS5-Core/PSScriptAnalyzerSettings.psd1"
 
-    Le meme fichier sert au formatage : les regles PSPlaceOpenBrace & consorts
-    sont celles qu'appliquent `Invoke-Formatter` ET le formateur de l'extension,
-    ce qui evite qu'un formatage a la main diverge de ce que verifie le lint.
+    The same file is used for formatting: PSPlaceOpenBrace and its siblings are
+    the rules applied by `Invoke-Formatter` AND by the extension's formatter,
+    which keeps manual formatting from diverging from what the lint checks.
 
-    Style retenu : Stroustrup (accolade ouvrante en fin de ligne, `else` et
-    `catch` sur leur propre ligne), 4 espaces. Ce n'est pas un gout : c'est ce
-    que fait deja tout le code de ce depot.
+    Chosen style: Stroustrup (opening brace at the end of the line, `else` and
+    `catch` on their own line), 4 spaces. This is not a matter of taste: it is
+    what all the code in this repository already does.
 
-    Jumeau : PS7-Core/PSScriptAnalyzerSettings.psd1. Les deux depots
-    appliquent les memes regles, PSUseBOMForUnicodeEncodedFile comprise.
+    Twin: PS7-Core/PSScriptAnalyzerSettings.psd1. Both repositories apply the same
+    rules, including PSUseBOMForUnicodeEncodedFile.
 #>
 
 @{
-    # Les regles par defaut, moins les exclusions ci-dessous.
+    # The default rules, minus the exclusions below.
     IncludeDefaultRules = $true
 
     ExcludeRules        = @(
-        # Cette bibliotheque EST une couche d'affichage console : Write-Host y
-        # est l'outil, pas un defaut. 89 occurrences, toutes deliberees.
+        # This library IS a console display layer: Write-Host is the tool here, not
+        # a flaw. 89 occurrences, all deliberate.
         'PSAvoidUsingWriteHost',
 
-        # `Start-ProgressScope` ouvre une region d'affichage
-        # et n'alterent aucun etat systeme : -WhatIf n'aurait rien a annoncer.
-        # C'est le verbe qui declenche la regle, pas le comportement.
+        # `Start-ProgressScope` opens a display region and alters no system state:
+        # -WhatIf would have nothing to announce.
+        # It is the verb that triggers the rule, not the behaviour.
         'PSUseShouldProcessForStateChangingFunctions',
 
-        # Severity Information, et se declenche sur des fonctions dont le type
-        # de retour est deja documente dans l'aide.
+        # Severity Information, and triggers on functions whose return type is
+        # already documented in the help.
         'PSUseOutputTypeCorrectly',
 
-        # Ne remonte que sur des helpers internes aux harnais de test
-        # (Test-Throws, Test-Rejects, Invoke-RobustnessChecks) : renommer
-        # nuirait a la lisibilite des tests sans rien apporter a la surface
-        # publique, qui est la seule que cette regle protege utilement.
+        # Only reported on internal helpers of the test harnesses (Test-Throws,
+        # Test-Rejects, Invoke-RobustnessChecks): renaming them would hurt test
+        # readability without bringing anything to the public surface, which is the
+        # only one this rule usefully protects.
         'PSUseSingularNouns',
 
-        # Faux positif verifie : `Get-Command Write-Log` ne renvoie RIEN dans un
-        # `pwsh -NoProfile` vierge. La base de la regle reference un cmdlet
-        # d'un module Windows absent d'ici.
+        # Verified false positive: `Get-Command Write-Log` returns NOTHING in a
+        # clean `pwsh -NoProfile`. The rule's database references a cmdlet from a
+        # Windows module absent here.
         'PSAvoidOverwritingBuiltInCmdlets'
     )
 
-    # Volontairement LAISSEES ACTIVES, bien qu'elles remontent aujourd'hui :
-    #   PSAvoidUsingEmptyCatchBlock       les catch vides d'ici sont deliberes,
-    #                                     mais la regle attrape aussi les vrais
-    #                                     oublis - le bruit est le prix du filet.
-    #   PSAvoidUsingBrokenHashAlgorithms  MD5 est supporte expres par la lib de
-    #                                     hachage ; le signal securite reste utile.
-    #   PSReviewUnusedParameter           signale un parametre mort.
-    #   PSUseDeclaredVarsMoreThanAssignments  variable assignee jamais relue.
+    # Deliberately LEFT ENABLED, although they are reported today:
+    #   PSAvoidUsingEmptyCatchBlock       the empty catch blocks here are deliberate,
+    #                                     but the rule also catches real oversights -
+    #                                     the noise is the price of the safety net.
+    #   PSAvoidUsingBrokenHashAlgorithms  MD5 is supported on purpose by the hashing
+    #                                     library; the security signal stays useful.
+    #   PSReviewUnusedParameter           reports a dead parameter.
+    #   PSUseDeclaredVarsMoreThanAssignments  variable assigned but never read.
 
-    # PSUseBOMForUnicodeEncodedFile est ACTIVE ici, comme dans PS7-Core :
-    # sans BOM, Windows PowerShell 5.1 lit les .ps1 en ANSI et corrompt les
-    # accents. Le depot est deja a 0 remontee sur cette regle - elle sert de
-    # garde-fou, pas de dette.
+    # PSUseBOMForUnicodeEncodedFile is ENABLED here, as in PS7-Core: without a BOM,
+    # Windows PowerShell 5.1 reads .ps1 files as ANSI and corrupts non-ASCII
+    # characters. The repository already has 0 reports on this rule - it serves as
+    # a guard rail, not as debt.
 
     Rules               = @{
 
-        # --- Formatage : accolades -------------------------------------
-        # OnSameLine + NewLineAfter sur la fermante = Stroustrup. En OTBS, le
-        # `else` remonterait coller la fermante, ce que ce depot ne fait pas.
+        # --- Formatting: braces ----------------------------------------
+        # OnSameLine + NewLineAfter on the closing brace = Stroustrup. In OTBS, the
+        # `else` would move up next to the closing brace, which this repository
+        # does not do.
         PSPlaceOpenBrace           = @{
             Enable             = $true
             OnSameLine         = $true
@@ -83,7 +84,7 @@
             NoEmptyLineBefore  = $false
         }
 
-        # --- Formatage : indentation et espaces ------------------------
+        # --- Formatting: indentation and whitespace --------------------
         PSUseConsistentIndentation = @{
             Enable              = $true
             Kind                = 'space'
@@ -99,24 +100,23 @@
             CheckPipe       = $true
             CheckSeparator  = $true
 
-            # $false, et ce n'est PAS un oubli : CheckOperator exige un espace
-            # unique autour de `=`, ce qui defait l'alignement que
-            # PSAlignAssignmentStatement pose juste en dessous. Les deux regles
-            # se contredisent ; ce depot aligne, donc celle-ci cede.
+            # $false, and this is NOT an oversight: CheckOperator requires a single
+            # space around `=`, which undoes the alignment that
+            # PSAlignAssignmentStatement sets just below. The two rules contradict
+            # each other; this repository aligns, so this one yields.
             CheckOperator   = $false
         }
 
-        # Les hashtables de ce depot sont alignees sur le `=` (voir
-        # $script:UIContext) : la regle entretient cet alignement au lieu de le
-        # defaire a chaque formatage.
+        # The hashtables in this repository are aligned on the `=` (see
+        # $script:UIContext): the rule maintains that alignment instead of undoing
+        # it on every format.
         PSAlignAssignmentStatement = @{
             Enable         = $true
             CheckHashtable = $true
         }
 
-        # Desactivee : la regle reclame de reecrire l'operateur `-eq` en `EQ`,
-        # ce qui n'est pas une correction de casse mais un defaut connu de son
-        # implementation.
+        # Disabled: the rule asks to rewrite the `-eq` operator as `EQ`, which is not
+        # a casing fix but a known defect of its implementation.
         PSUseCorrectCasing         = @{
             Enable = $false
         }

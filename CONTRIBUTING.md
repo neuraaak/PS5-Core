@@ -1,67 +1,68 @@
-# Contribuer à PS5-Core
+# Contributing to PS5-Core
 
-Toute contribution passe par une **pull request** vers `main`, documentation
-comprise. Seul le propriétaire du dépôt peut pousser directement sur `main`.
+Every contribution goes through a **pull request** to `main`, documentation
+included. Only the repository owner can push directly to `main`.
 
-## Démarrer
+## Getting started
 
-1. Vérifier les issues et pull requests existantes. Pour un changement
-   important, discuter du comportement attendu avant de le coder.
-2. Créer une branche depuis `main` à jour, limitée à un seul sujet.
-3. Installer les outils de développement dans Windows PowerShell 5.1 :
+1. Check the existing issues and pull requests. For a significant change,
+   discuss the expected behaviour before coding it.
+2. Create a branch from an up-to-date `main`, limited to a single topic.
+3. Install the development tools in Windows PowerShell 5.1:
 
    ```powershell
    Install-Module Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force -SkipPublisherCheck
    Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
    ```
 
-4. Facultatif : activer les hooks git avec [pre-commit](https://pre-commit.com/)
-   (`pre-commit install`). Ils lancent les mêmes contrôles que la CI.
+4. Optional: enable the git hooks with [pre-commit](https://pre-commit.com/)
+   (`pre-commit install`). They run the same checks as CI.
 
-## Vérifier
+## Checking
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Invoke-Check.ps1
 ```
 
-Ce script enchaîne les contrôles rejoués par la CI ; `-Task` en isole un :
+This script runs all the checks replayed by CI; `-Task` isolates one:
 
-| Tâche      | Contrôle                                                                    |
-| ---------- | --------------------------------------------------------------------------- |
-| `Encoding` | BOM UTF-8 sur toutes les sources PowerShell                                 |
-| `Version`  | Même version dans les quatre manifestes, `CHANGELOG.md` et `ReleaseNotes`   |
-| `Lint`     | PSScriptAnalyzer, échec sur la sévérité `Error`                             |
-| `Test`     | Suite Pester                                                                |
+| Task       | Check                                                                 |
+| ---------- | --------------------------------------------------------------------- |
+| `Encoding` | UTF-8 BOM on every PowerShell source                                  |
+| `Version`  | Same version in the four manifests, `CHANGELOG.md` and `ReleaseNotes` |
+| `Lint`     | PSScriptAnalyzer, fails on `Error` severity                           |
+| `Test`     | Pester suite                                                          |
 
-Un changement dans `PS5-Core.UI` se vérifie aussi avec la suite complète, dans
-les **deux** stratégies de progression, depuis une vraie console :
+A change in `PS5-Core.UI` is also checked with the full suite, in **both**
+progress strategies, from a real console:
 
 ```powershell
 .\tests\Test-PS5Core.ps1
 .\tests\Test-PS5Core.ps1 -ProgressStyle Text
 ```
 
-Pour vérifier le package lui-même (PowerShell 7.4+) :
+To check the package itself (PowerShell 7.4+):
 
 ```powershell
 pwsh -NoProfile -File scripts/Build-Package.ps1
 ```
 
-## Règles du projet
+## Project rules
 
-- Une fonction publique s'ajoute à `FunctionsToExport` du sous-module **et** de
-  la racine, sinon elle n'est pas visible à l'import.
-- PS5-Core et [PS7-Core](https://github.com/neuraaak/PS7-Core) partagent la même
-  surface publique : signaler dans la pull request tout écart entre les deux.
-- Une correction de bug vient avec un test qui échoue sans elle.
-- Un changement de comportement met à jour le README et `CHANGELOG.md`.
+- Everything in the repository is written in English.
+- A public function is added to `FunctionsToExport` of the submodule **and** of
+  the root, otherwise it is not visible on import.
+- PS5-Core and [PS7-Core](https://github.com/neuraaak/PS7-Core) share the same
+  public surface: report any difference between the two in the pull request.
+- A bug fix comes with a test that fails without it.
+- A behaviour change updates the README and `CHANGELOG.md`.
 
-## Ouvrir la pull request
+## Opening the pull request
 
-Les messages de commit suivent
-[Conventional Commits](https://www.conventionalcommits.org/fr/) : les notes de
-release en sont tirées. La description indique le problème, le changement
-proposé, la façon de le vérifier et les contrôles non lancés, avec la raison.
+Commit messages follow
+[Conventional Commits](https://www.conventionalcommits.org/en/): the release
+notes are generated from them. The description states the problem, the proposed
+change, how to verify it and the checks that were not run, with the reason.
 
-Pour une faille de sécurité, suivre [SECURITY.md](SECURITY.md) plutôt que
-d'ouvrir une issue publique.
+For a security vulnerability, follow [SECURITY.md](SECURITY.md) rather than
+opening a public issue.

@@ -3,8 +3,8 @@
 # ///////////////////////////////////////////////////////////////
 # https://git-cliff.org/docs/configuration
 #
-# Sert aux notes des GitHub Releases (workflow 02-tag-sync), pas a
-# CHANGELOG.md, qui reste redige a la main au format Keep a Changelog.
+# Used for the GitHub Release notes (02-tag-sync workflow), not for
+# CHANGELOG.md, which is still written by hand in Keep a Changelog format.
 
 [changelog]
 header = """# Changelog\n

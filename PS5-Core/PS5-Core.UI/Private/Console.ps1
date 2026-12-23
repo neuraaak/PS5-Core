@@ -1,25 +1,24 @@
 ﻿<#
-    Rendu console invariant de PS5-Core.UI — la partie qui ne dépend PAS de la
-    stratégie de progression : messages de statut, en-tête, invite de sélection.
+    Invariant console rendering of PS5-Core.UI - the part that does NOT depend on
+    the progress strategy: status messages, header, selection prompt.
 
-    Dot-sourcé par PS5-Core.UI.psm1 au chargement, donc ces fonctions vivent
-    dans la portée du module et voient les variables $script:*. Elles sont
-    internes : seules les fonctions publiques du .psm1 sont exportées.
+    Dot-sourced by PS5-Core.UI.psm1 at load time, so these functions live in the
+    module scope and see the $script:* variables. They are internal: only the
+    public functions of the .psm1 are exported.
 
-    Contrainte 5.1 assumée partout ici : cmdlets d'abord, aucun appel .NET qui
-    ne soit pas une simple lecture de propriété. Concrètement, pas de
-    [Math]::Min et pas d'Add-Type — ce sont les deux premières choses qu'un
-    hôte verrouillé en Constrained Language Mode refuse, et aucune des deux
-    n'apporte quoi que ce soit ici.
+    5.1 constraint assumed everywhere here: cmdlets first, no .NET call that is
+    not a simple property read. In practice, no [Math]::Min and no Add-Type -
+    they are the first two things a host locked down in Constrained Language Mode
+    refuses, and neither brings anything here.
 
-    Différence délibérée avec le backend natif de PS7-Core : celui-ci active le
-    traitement VT100 par P/Invoke Win32, nécessaire aux invites Spectre. Il n'y
-    a pas de Spectre en 5.1, et Write-Host -ForegroundColor passe par l'API
-    console, pas par des séquences ANSI. Le P/Invoke n'est donc pas porté.
+    Deliberate difference from the native PS7-Core backend: that one enables
+    VT100 processing through a Win32 P/Invoke, needed by the Spectre prompts.
+    There is no Spectre in 5.1, and Write-Host -ForegroundColor goes through the
+    console API, not through ANSI sequences. The P/Invoke is therefore not ported.
 #>
 
-# Largeur de console utilisable, avec repli quand il n'y a pas de vrai hôte
-# (sortie redirigée, tâche planifiée) : RawUI.WindowSize y lève ou renvoie 0.
+# Usable console width, with a fallback when there is no real host (redirected
+# output, scheduled task): RawUI.WindowSize throws or returns 0 there.
 function Get-ConsoleWidthPS5 {
     try {
         $width = $Host.UI.RawUI.WindowSize.Width
@@ -35,7 +34,7 @@ function Get-ConsoleWidthPS5 {
     return 78
 }
 
-# Borne un pourcentage sans [Math]::Min / [Math]::Max, bloqués en Constrained
+# Clamps a percentage without [Math]::Min / [Math]::Max, blocked in Constrained
 # Language Mode.
 function Get-ClampedPercentPS5 {
     param(
@@ -57,8 +56,8 @@ function Write-StatusMessagePS5 {
         [string]$Type
     )
 
-    # Mêmes préfixes et mêmes couleurs que PS7-Core, afin qu'un script produise
-    # une sortie reconnaissable quelle que soit la bibliothèque qui le porte.
+    # Same prefixes and same colors as PS7-Core, so that a script produces
+    # recognizable output whichever library carries it.
     switch ($Type) {
         'Info' { Write-Host $Message -ForegroundColor Cyan }
         'Success' { Write-Host "OK: " -ForegroundColor Green -NoNewline; Write-Host $Message }
@@ -70,19 +69,19 @@ function Write-StatusMessagePS5 {
     }
 }
 
-# Caractère de filet. U+2500 n'est lisible que si la sortie est réellement en
-# UTF-8. En 5.1 la page de code par défaut d'une console Windows est souvent
-# 850 ou 437, où le trait fin ressort en mojibake — le repli ASCII est donc le
-# cas NORMAL ici, pas l'exception qu'il est en PS7.
+# Rule character. U+2500 is only readable if the output really is UTF-8. In 5.1
+# the default code page of a Windows console is often 850 or 437, where the thin
+# line comes out as mojibake - the ASCII fallback is therefore the NORMAL case
+# here, not the exception it is in PS7.
 #
-# PS5-Core ne force jamais [Console]::OutputEncoding : l'écriture de cette
-# propriété est refusée en Constrained Language Mode, et changer l'encodage de
-# sortie d'un hôte 5.1 a des effets de bord sur tout ce qui écrit après nous.
-# On observe l'encodage, on ne le modifie pas.
+# PS5-Core never forces [Console]::OutputEncoding: writing that property is
+# refused in Constrained Language Mode, and changing the output encoding of a 5.1
+# host has side effects on everything that writes after us. The encoding is
+# observed, not changed.
 function Get-RuleCharPS5 {
     try {
-        # Sortie redirigée : [Console]::OutputEncoding ne dit rien du décodeur
-        # en aval (fichier, pipe, capture CI). L'ASCII garde les journaux lisibles.
+        # Redirected output: [Console]::OutputEncoding says nothing about the
+        # downstream decoder (file, pipe, CI capture). ASCII keeps logs readable.
         if ([Console]::IsOutputRedirected) { return '-' }
 
         if ([Console]::OutputEncoding.CodePage -eq 65001) { return [string][char]0x2500 }
@@ -120,9 +119,9 @@ function Read-SelectionPS5 {
         [string]$Message
     )
 
-    # Invite texte numérotée. Il n'y a pas d'équivalent 5.1 au prompt à cases à
-    # cocher de Spectre : Read-Host est le seul mécanisme disponible sans
-    # dépendance, et il a l'avantage de fonctionner sur n'importe quel hôte.
+    # Numbered text prompt. There is no 5.1 equivalent to the Spectre checkbox
+    # prompt: Read-Host is the only mechanism available without a dependency, and
+    # it has the advantage of working on any host.
     Write-Host ""
     Write-StatusMessagePS5 -Message $Message -Type Info
 
@@ -166,9 +165,9 @@ function Read-ConfirmationPS5 {
         [bool]$DefaultValue
     )
 
-    # Le libellé porte le défaut en majuscule : c'est la seule indication que
-    # reçoit l'utilisateur quand il valide une ligne vide.
-    $hint = if ($DefaultValue) { '[O/n]' } else { '[o/N]' }
+    # The label shows the default in uppercase: it is the only indication the user
+    # gets when submitting an empty line.
+    $hint = if ($DefaultValue) { '[Y/n]' } else { '[y/N]' }
 
     while ($true) {
         Write-Host ''
@@ -178,11 +177,12 @@ function Read-ConfirmationPS5 {
             return $DefaultValue
         }
 
+        # The French answers stay accepted: they were the documented ones up to 1.2.1.
         switch -Regex ($answer) {
             '^(o|oui|y|yes)$' { return $true }
             '^(n|non|no)$' { return $false }
             default {
-                Write-StatusMessagePS5 -Message "Répondre 'o' ou 'n'." -Type Warning
+                Write-StatusMessagePS5 -Message "Answer 'y' or 'n'." -Type Warning
             }
         }
     }
@@ -190,10 +190,10 @@ function Read-ConfirmationPS5 {
 
 function Get-TextInputRejectionPS5 {
     <#
-        Retourne $null quand la valeur est acceptable, sinon le motif du refus.
-        Partagé par l'invite ET par la garde non interactive : c'est le seul
-        endroit qui décide ce qu'est une saisie valide, pour qu'une valeur
-        refusée à l'invite ne puisse pas être acceptée comme défaut.
+        Returns $null when the value is acceptable, otherwise the reason for the
+        refusal. Shared by the prompt AND by the non-interactive guard: this is the
+        only place that decides what a valid input is, so that a value refused at
+        the prompt cannot be accepted as a default.
     #>
     param(
         [string]$Value,
@@ -202,22 +202,22 @@ function Get-TextInputRejectionPS5 {
     )
 
     if ([string]::IsNullOrEmpty($Value) -and -not $AllowEmpty) {
-        return 'Une valeur est requise.'
+        return 'A value is required.'
     }
 
     if ($null -eq $Validate) {
         return $null
     }
 
-    # $_ dans le scriptblock de validation : c'est la convention PowerShell
-    # (ValidateScript), et l'appelant l'attend plutôt qu'un paramètre nommé.
+    # $_ in the validation scriptblock: that is the PowerShell convention
+    # (ValidateScript), and the caller expects it rather than a named parameter.
     $accepted = ForEach-Object -InputObject $Value -Process $Validate
 
     if ($accepted) {
         return $null
     }
 
-    return "La valeur '$Value' n'est pas valide."
+    return "The value '$Value' is not valid."
 }
 
 function Read-TextInputPS5 {
@@ -255,9 +255,9 @@ function Start-SpinnerPS5 {
         [scriptblock]$ScriptBlock
     )
 
-    # Pas d'animation : la faire tourner demanderait un runspace concurrent pour
-    # un gain purement cosmétique. On annonce, puis on exécute — exactement ce
-    # que fait la stratégie Text pour la progression.
+    # No animation: running one would need a concurrent runspace for a purely
+    # cosmetic gain. Announce, then run - exactly what the Text strategy does for
+    # progress.
     Write-StatusMessagePS5 -Message "$Message..." -Type Info
     return & $ScriptBlock
 }

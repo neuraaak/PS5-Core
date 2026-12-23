@@ -1,25 +1,25 @@
 ﻿<#
 .SYNOPSIS
-    Contrôle de la stratégie de progression « Text » : robustesse + rendu.
+    Checks the "Text" progress strategy: robustness + rendering.
 
 .DESCRIPTION
-    Lanceur mince. Tous les scénarios vivent dans UiProgressChecks.ps1, partagé
-    avec Show-UiProgress.Bar.ps1 : c'est la seule façon d'être sûr que les deux
-    stratégies sont mesurées exactement pareil.
+    Thin launcher. All the scenarios live in UiProgressChecks.ps1, shared with
+    Show-UiProgress.Bar.ps1: it is the only way to be sure that both strategies
+    are measured in exactly the same way.
 
-    Contrairement à Bar, cette stratégie n'ouvre aucune région de console : son
-    rendu est donc identique en terminal, en fichier et en tâche planifiée.
-    Le volet visuel reste néanmoins à comparer côte à côte avec celui de Bar,
-    dans le MÊME terminal, pour que la comparaison soit honnête.
+    Unlike Bar, this strategy opens no console region: its rendering is therefore
+    identical in a terminal, in a file and in a scheduled task. The visual part
+    must still be compared side by side with the Bar one, in the SAME terminal,
+    for the comparison to be fair.
 
 .PARAMETER SkipVisual
-    N'exécute que les assertions de robustesse.
+    Runs only the robustness assertions.
 
 .PARAMETER OnlyVisual
-    N'exécute que le volet visuel.
+    Runs only the visual part.
 
 .PARAMETER Thorough
-    Ajoute le scénario de charge d'impression (un message par item).
+    Adds the printing-load scenario (one message per item).
 
 .EXAMPLE
     .\Show-UiProgress.Text.ps1

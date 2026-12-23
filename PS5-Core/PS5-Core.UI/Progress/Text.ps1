@@ -1,30 +1,30 @@
 ﻿<#
-    Stratégie de progression « Text » — aucune région de console, uniquement des
-    lignes de statut périodiques dans le flux texte.
+    "Text" progress strategy - no console region, only periodic status lines in
+    the text stream.
 
-    Écrit au départ pour supprimer une classe de bug : les décalages d'affichage
-    viennent de la coexistence d'une RÉGION redessinée avec un flux de texte qui
-    avance, et pas de région signifie rien à corrompre.
+    Originally written to remove a class of bug: display shifts come from a
+    redrawn REGION coexisting with a moving text stream, and no region means
+    nothing to corrupt.
 
-    Cette justification-là est TOMBÉE : le test visuel du 2026-09-08 n'a pas
-    reproduit de corruption avec Bar, même sous charge d'impression. Bar est
-    donc le défaut en console (voir Bar.ps1).
+    That justification has FALLEN: the visual test of 2026-09-08 did not reproduce
+    any corruption with Bar, even under printing load. Bar is therefore the
+    console default (see Bar.ps1).
 
-    Ce qui justifie de garder Text, et ce n'est pas rien :
-      - il laisse une TRACE dans la sortie relue après coup, là où
-        Write-Progress efface sa région et ne laisse rien ;
-      - son rendu est identique en console, en fichier et en tâche planifiée,
-        alors que Write-Progress ne dessine rien du tout quand la sortie est
-        redirigée. C'est ce qui en fait le choix d'Auto dans ce cas.
+    What justifies keeping Text, and it is not nothing:
+      - it leaves a TRACE in output read back later, where Write-Progress clears
+        its region and leaves nothing;
+      - it renders identically in a console, in a file and in a scheduled task,
+        whereas Write-Progress draws nothing at all when the output is
+        redirected. That is what makes it the Auto choice in that case.
 
-    Ce qu'on perd : l'animation, et le pourcentage continu.
+    What is lost: the animation, and the continuous percentage.
 
-    L'API publique ne change pas d'un iota : Write-ProgressBar s'appelle
-    exactement pareil dans les deux stratégies, seul le rendu diffère.
+    The public API does not change one bit: Write-ProgressBar is called in exactly
+    the same way in both strategies, only the rendering differs.
 #>
 
-# Une ligne toutes les 10 % : assez pour voir que ça avance, assez rare pour ne
-# pas noyer les messages de statut que le script écrit entre deux.
+# One line every 10%: enough to see that it moves, rare enough not to drown the
+# status messages the script writes in between.
 $script:ProgressTextStepPercent = 10
 
 function Write-ProgressBarAsText {
@@ -39,19 +39,19 @@ function Write-ProgressBarAsText {
     )
 
     if ($Completed) {
-        # La ligne finale reste dans le flux : c'est la trace que la vue
-        # classique de Write-Progress ne laisse pas.
+        # The final line stays in the stream: it is the trace that the classic
+        # Write-Progress view does not leave.
         if ($script:ProgressTextState.ContainsKey($Activity)) {
             $script:ProgressTextState.Remove($Activity)
-            Write-Host "  $Activity : 100% - termine" -ForegroundColor DarkGray
+            Write-Host "  $Activity : 100% - done" -ForegroundColor DarkGray
         }
         return
     }
 
     $percent = Get-ClampedPercentPS5 -Current $Current -Total $Total
 
-    # Un palier franchi = une ligne. Sans ce garde-fou, une boucle de 5000
-    # items ecrirait 5000 lignes et la progression noierait la sortie utile.
+    # One step crossed = one line. Without this guard, a loop of 5000 items would
+    # write 5000 lines and progress would drown the useful output.
     $bucket = [int]($percent / $script:ProgressTextStepPercent)
 
     if (-not $script:ProgressTextState.ContainsKey($Activity)) {

@@ -1,11 +1,11 @@
 ﻿<#
 .SYNOPSIS
-    Tests Pester 5 de PS5-Core, executes par la CI.
+    Pester 5 tests for PS5-Core, run by CI.
 
 .DESCRIPTION
-    Sous-ensemble non interactif de Test-PS5Core.ps1 : manifestes, import du
-    meta-module, surface exportee et hachage compare a des vecteurs de
-    reference publics. Test-PS5Core.ps1 reste la suite complete.
+    Non-interactive subset of Test-PS5Core.ps1: manifests, meta-module import,
+    exported surface and hashing compared with public reference vectors.
+    Test-PS5Core.ps1 remains the full suite.
 
 .EXAMPLE
     Invoke-Pester -Path .\tests
@@ -33,7 +33,7 @@ BeforeAll {
     $manifestPath = Join-Path $repoRoot 'PS5-Core\PS5-Core.psd1'
     Import-Module $manifestPath -Force -ErrorAction Stop
 
-    # Vecteurs de reference publics (« abc »).
+    # Public reference vectors ("abc").
     $script:AbcSha256 = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
     $script:AbcMd5 = '900150983cd24fb0d6963f7d28e17f72'
 }
@@ -42,69 +42,69 @@ AfterAll {
     Remove-Module PS5-Core -Force -ErrorAction SilentlyContinue
 }
 
-Describe 'Manifestes' {
-    It '<Name> est un manifeste valide' -TestCases $Manifests {
+Describe 'Manifests' {
+    It '<Name> is a valid manifest' -TestCases $Manifests {
         param($Path)
         { Test-ModuleManifest -Path $Path -ErrorAction Stop } | Should -Not -Throw
     }
 
-    It '<Name> renseigne la licence et le projet' -TestCases $Manifests {
+    It '<Name> fills in the license and the project' -TestCases $Manifests {
         param($Path)
         $data = (Import-PowerShellDataFile -LiteralPath $Path).PrivateData.PSData
         $data.LicenseUri | Should -Not -BeNullOrEmpty
         $data.ProjectUri | Should -Not -BeNullOrEmpty
     }
 
-    It 'le depot contient les 4 manifestes attendus' {
+    It 'the repository contains the 4 expected manifests' {
         $Manifests.Count | Should -Be 4
     }
 }
 
-Describe 'Meta-module PS5-Core' {
-    It 'est importe' {
+Describe 'PS5-Core meta-module' {
+    It 'is imported' {
         Get-Module PS5-Core | Should -Not -BeNullOrEmpty
     }
 
-    It 'exporte <Name>' -TestCases $ExpectedFunctions {
+    It 'exports <Name>' -TestCases $ExpectedFunctions {
         param($Name)
         Get-Command -Name $Name -Module PS5-Core* -ErrorAction SilentlyContinue |
             Should -Not -BeNullOrEmpty
     }
 }
 
-Describe 'PS5-Core.Crypto - hachage' {
+Describe 'PS5-Core.Crypto - hashing' {
     BeforeAll {
         $script:AbcFile = Join-Path $TestDrive 'abc.txt'
         [System.IO.File]::WriteAllBytes($AbcFile, [System.Text.Encoding]::ASCII.GetBytes('abc'))
-        $script:BracketFile = Join-Path $TestDrive 'copie[1].txt'
+        $script:BracketFile = Join-Path $TestDrive 'copy[1].txt'
         [System.IO.File]::WriteAllBytes($BracketFile, [System.Text.Encoding]::ASCII.GetBytes('abc'))
     }
 
-    It 'Get-StringHash SHA256 correspond au vecteur de reference' {
+    It 'Get-StringHash SHA256 matches the reference vector' {
         Get-StringHash -String 'abc' | Should -BeExactly $AbcSha256
     }
 
-    It 'Get-StringHash honore -Algorithm MD5' {
+    It 'Get-StringHash honours -Algorithm MD5' {
         Get-StringHash -String 'abc' -Algorithm MD5 | Should -BeExactly $AbcMd5
     }
 
-    It 'Get-StringHash honore -UpperCase' {
+    It 'Get-StringHash honours -UpperCase' {
         Get-StringHash -String 'abc' -UpperCase | Should -BeExactly $AbcSha256.ToUpper()
     }
 
-    It 'Get-FileHashExtended correspond au vecteur de reference' {
+    It 'Get-FileHashExtended matches the reference vector' {
         Get-FileHashExtended -Path $AbcFile | Should -BeExactly $AbcSha256
     }
 
-    It 'Get-FileHashExtended hache un nom contenant des crochets' {
+    It 'Get-FileHashExtended hashes a name containing brackets' {
         Get-FileHashExtended -Path $BracketFile | Should -BeExactly $AbcSha256
     }
 
-    It 'Test-FileIntegrity accepte le hash attendu' {
+    It 'Test-FileIntegrity accepts the expected hash' {
         Test-FileIntegrity -Path $AbcFile -ExpectedHash $AbcSha256 | Should -BeTrue
     }
 
-    It 'Test-FileIntegrity accepte le hash attendu en majuscules' {
+    It 'Test-FileIntegrity accepts the expected hash in uppercase' {
         Test-FileIntegrity -Path $AbcFile -ExpectedHash $AbcSha256.ToUpper() | Should -BeTrue
     }
 }
