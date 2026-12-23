@@ -37,7 +37,7 @@ env:
 jobs:
   validate:
     name: Validate & build
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 20
     permissions:
       contents: read
@@ -84,7 +84,7 @@ jobs:
             exit 1
           }
 
-      - name: Install Pester and PSScriptAnalyzer
+      - name: Configure PowerShell modules
         shell: powershell
         run: |
           [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -94,12 +94,10 @@ jobs:
 
       # Revalidate every dispatch, including manual recovery. Never trust an
       # input claiming CI passed to bypass the quality gate.
-      - name: Verify the dispatch gate passes
+      - run: ./scripts/Invoke-Check.ps1
         shell: powershell
-        run: ./scripts/Invoke-Check.ps1
 
-      - name: Build and verify package
-        run: ./scripts/Build-Package.ps1
+      - run: ./scripts/Build-Package.ps1
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -112,7 +110,7 @@ jobs:
     name: Publish (PSGallery)
     needs: validate
     if: inputs.tag_action == 'create'
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 15
     permissions:
       contents: write # attach the package to the GitHub Release
@@ -133,7 +131,7 @@ jobs:
 
       # Replay-safe: a version already on the Gallery is skipped, so a failed
       # release upload can be recovered by dispatching 03 again.
-      - name: Publish to the PowerShell Gallery
+      - name: Publish (API key)
         env:
           PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
         run: |
@@ -150,7 +148,7 @@ jobs:
           $package = "dist/$env:MODULE_NAME.$env:VERSION.nupkg"
           Publish-PSResource -NupkgPath (Resolve-Path $package).Path -Repository PSGallery -ApiKey $env:PSGALLERY_API_KEY
 
-      - name: Attach the package to the GitHub Release
+      - name: Create release asset
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

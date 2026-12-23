@@ -9,6 +9,9 @@ workflow, not a reusable one: it is the only PowerShell Gallery publisher.
 03-publish   <- validate/build -> PSGallery upload -> attach .nupkg to release
 ```
 
+Branch protection on `main` must require both `Lint & format` and `Tests` from
+`01`: `Tests` is skipped when the first one fails, and a skipped check passes.
+
 ## Modes
 
 | Mode | 02 | 03 |
