@@ -81,18 +81,18 @@ function Initialize-Logging {
     if ($parent -and -not (Test-Path -LiteralPath $parent)) {
         # Deliberately not wrapped in a try: an unusable path is a real error
         # here, and the caller asked for logging explicitly.
-        # -WhatIf:$false : durcissement. Via Import-Module (le chemin supporte)
-        # $WhatIfPreference ne franchit pas la frontiere de module et ne nous
-        # atteint jamais ; il nous atteindrait si ce fichier etait dot-source
-        # dans la portee d'un appelant lance en simulation. Journaliser n'est
-        # pas l'operation que cet appelant simule.
+        # -WhatIf:$false: hardening. Through Import-Module (the supported path)
+        # $WhatIfPreference does not cross the module boundary and never reaches
+        # us; it would reach us if this file were dot-sourced into the scope of a
+        # caller run in simulation mode. Logging is not the operation that caller
+        # is simulating.
         New-Item -ItemType Directory -Path $parent -Force -ErrorAction Stop -WhatIf:$false | Out-Null
     }
 
     # Touch the file so an unwritable location fails now, not mid-run.
-    # -WhatIf:$false pour la meme raison : sinon, dot-source sous -WhatIf, le
-    # fichier n'est jamais touche et chaque ecriture polluerait la sortie d'un
-    # "What if: Performing the operation Add Content" etranger a la simulation.
+    # -WhatIf:$false for the same reason: otherwise, dot-sourced under -WhatIf, the
+    # file is never touched and every write would pollute the output with a
+    # "What if: Performing the operation Add Content" foreign to the simulation.
     Add-Content -LiteralPath $Path -Value '' -Encoding UTF8 -ErrorAction Stop -WhatIf:$false
 
     $script:LogContext.Path = $Path

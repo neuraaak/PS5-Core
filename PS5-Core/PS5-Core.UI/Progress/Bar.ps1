@@ -1,29 +1,29 @@
 ﻿<#
-    Stratégie de progression « Bar » — Write-Progress, vue classique 5.1.
+    "Bar" progress strategy - Write-Progress, classic 5.1 view.
 
-    C'est le portage direct du backend natif de PS7-Core, et c'est précisément
-    là qu'il ne se transporte PAS tel quel. PS7-Core s'appuie sur la vue
-    'Minimal' de Write-Progress, introduite avec $PSStyle en PowerShell 7.2 et
-    devenue le défaut : une ligne discrète en bas de région, validée en terminal
-    réel sous forte charge d'impression.
+    This is the direct port of the native PS7-Core backend, and it is precisely
+    where it does NOT carry over as is. PS7-Core relies on the 'Minimal' view of
+    Write-Progress, introduced with $PSStyle in PowerShell 7.2 and now the
+    default: a discreet line at the bottom of the region, validated in a real
+    terminal under heavy printing load.
 
-    $PSStyle n'existe pas avant 7.2 — vérifié : absent en 5.1.26100. Windows
-    PowerShell n'a donc que la vue CLASSIQUE, le bandeau pleine largeur ancré
-    en haut de la console. Les PARAMÈTRES de Write-Progress sont identiques
-    (Id, ParentId, SecondsRemaining...), si bien que ce code s'exécute sans la
-    moindre erreur en 5.1 : ce qui diffère est le rendu, pas le contrat d'appel.
-    Un test qui se contente de vérifier l'absence d'exception ne verra rien.
+    $PSStyle does not exist before 7.2 - verified: absent in 5.1.26100. Windows
+    PowerShell therefore only has the CLASSIC view, the full-width banner anchored
+    at the top of the console. The PARAMETERS of Write-Progress are identical
+    (Id, ParentId, SecondsRemaining...), so this code runs without the slightest
+    error in 5.1: what differs is the rendering, not the call contract. A test
+    that merely checks for the absence of an exception will see nothing.
 
-    Ce bandeau a été SOUPÇONNÉ de produire des décalages avec les Write-Host
-    entrelacés. Le soupçon a été testé et ÉCARTÉ : vérifié le 2026-09-08 en
-    terminal réel (Windows Terminal, 5.1.26100), progression avec messages
-    entrelacés, ligne partielle suivie d'une progression, puis 400 items avec un
-    message par item — aucune ligne perdue, aucun texte écrasé, aucun résidu de
-    bandeau après complétion.
+    This banner was SUSPECTED of producing shifts with interleaved Write-Host
+    calls. The suspicion was tested and RULED OUT: verified on 2026-09-08 in a
+    real terminal (Windows Terminal, 5.1.26100), progress with interleaved
+    messages, a partial line followed by progress, then 400 items with one message
+    per item - no lost line, no overwritten text, no banner residue after
+    completion.
 
-    C'est pourquoi Bar est le défaut d'Auto en console : par mesure, pas par
-    absence d'alternative. Ne pas ré-instruire ce procès sans élément nouveau.
-    Non couvert : le conhost hérité, où le rendu peut différer.
+    That is why Bar is the Auto default in a console: by measurement, not for lack
+    of an alternative. Do not reopen this case without new evidence.
+    Not covered: the legacy conhost, where the rendering may differ.
 #>
 
 function Write-ProgressBarAsBar {
@@ -38,9 +38,9 @@ function Write-ProgressBarAsBar {
     )
 
     if ($Completed) {
-        # Write-Progress EFFACE sa région : après un -Completed il ne reste
-        # aucune trace dans la sortie relue après coup. C'est une différence
-        # observable avec la stratégie Text, qui laisse sa dernière ligne.
+        # Write-Progress CLEARS its region: after a -Completed no trace is left in
+        # output read back later. This is an observable difference from the Text
+        # strategy, which leaves its last line.
         Write-Progress -Activity $Activity -Id $Id -Completed
         return
     }

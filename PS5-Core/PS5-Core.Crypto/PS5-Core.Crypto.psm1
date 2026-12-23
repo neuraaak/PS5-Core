@@ -28,7 +28,7 @@
 
 .PARAMETER Path
     The path to the file to hash. Resolved LITERALLY: a name containing
-    brackets ('copie[1].txt', the canonical form of a downloaded duplicate) is
+    brackets ('copy[1].txt', the canonical form of a downloaded duplicate) is
     a valid name, not a wildcard pattern.
 
 .PARAMETER Algorithm

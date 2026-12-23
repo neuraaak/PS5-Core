@@ -7,156 +7,158 @@
 [![linter](https://img.shields.io/badge/linter-PSScriptAnalyzer-5391FE?style=flat&logoColor=white&cacheSeconds=900)](https://github.com/PowerShell/PSScriptAnalyzer)
 [![tests](https://img.shields.io/badge/tests-Pester-0A9EDC?style=flat&logoColor=white&cacheSeconds=900)](https://github.com/pester/Pester)
 
-Bibliothèque de modules PowerShell réutilisables, pour **Windows PowerShell 5.1**.
+Library of reusable PowerShell modules, for **Windows PowerShell 5.1**.
 
-Portage de [PS7-Core](https://github.com/neuraaak/PS7-Core) pour les scripts qui **sont lancés** par
-Windows PowerShell 5.1, indépendamment de ce qui est installé sur la machine :
-double-clic sur un `.ps1`, `.cmd`, tâche planifiée, SCCM, GPO — autant de
-mécanismes qu'on ne contrôle pas et qui retombent sur `powershell.exe`, même
-là où `pwsh` est présent par ailleurs.
+Port of [PS7-Core](https://github.com/neuraaak/PS7-Core) for scripts that **are launched** by
+Windows PowerShell 5.1, whatever is installed on the machine: double-clicking a
+`.ps1`, a `.cmd`, a scheduled task, SCCM, GPO — all mechanisms you do not
+control and that fall back to `powershell.exe`, even where `pwsh` is otherwise
+present.
 
-Même surface publique que PS7-Core, mêmes principes de conception ; ce qui
-change est documenté ci-dessous, et rien d'autre.
+Same public surface as PS7-Core, same design principles; what changes is
+documented below, and nothing else does.
 
-Le nom porte la contrainte, comme celui de PS7-Core : les deux bibliothèques
-cohabitent sans conflit de nom ni de GUID, et un script choisit la sienne selon
-l'hôte qu'il vise.
+The name carries the constraint, as it does for PS7-Core: the two libraries
+coexist without any name or GUID conflict, and a script picks its own according
+to the host it targets.
 
-## Contenu
+## Contents
 
 ```txt
-PS5-Core/                  le module (cible de la jonction d'installation)
-├── PS5-Core.psd1/.psm1    méta-module : charge les trois sous-modules
-├── PS5-Core.Runtime/      garde d'exécution 5.1
-├── PS5-Core.UI/           console, deux stratégies de progression
-│   ├── Private/           rendu invariant : messages, en-tête, sélection
-│   └── Progress/          Bar.ps1 et Text.ps1
-└── PS5-Core.Crypto/       hachage de fichiers et de chaînes
+PS5-Core/                  the module (target of the installation junction)
+├── PS5-Core.psd1/.psm1    meta-module: loads the three submodules
+├── PS5-Core.Runtime/      5.1 runtime guard
+├── PS5-Core.UI/           console, two progress strategies
+│   ├── Private/           invariant rendering: messages, header, selection
+│   └── Progress/          Bar.ps1 and Text.ps1
+└── PS5-Core.Crypto/       file and string hashing
 ```
 
-## Prérequis
+## Requirements
 
-Windows PowerShell **5.1**, et rien d'autre. Aucune dépendance externe, aucun
-module à installer.
+Windows PowerShell **5.1**, and nothing else. No external dependency, no module
+to install.
 
-## Les deux stratégies de progression
+## The two progress strategies
 
-**C'est le seul vrai écart de conception avec PS7-Core, et il n'est pas
-gratuit.** PS7-Core s'appuie sur la vue `Minimal` de `Write-Progress` — une
-ligne discrète, validée en terminal réel sous forte charge d'impression. Cette
-vue arrive avec `$PSStyle` en **PowerShell 7.2** et n'existe pas en 5.1 :
+**This is the only real design difference from PS7-Core, and it is not
+gratuitous.** PS7-Core relies on the `Minimal` view of `Write-Progress` — a
+discreet line, validated in a real terminal under heavy printing load. That
+view arrived with `$PSStyle` in **PowerShell 7.2** and does not exist in 5.1:
 
 ```powershell
 PS 5.1> [bool](Get-Variable PSStyle -ErrorAction SilentlyContinue)   # False
 PS 7.6> $PSStyle.Progress.View                                       # Minimal
 ```
 
-Windows PowerShell n'a donc que la **vue classique** : le bandeau pleine largeur
-ancré en haut de la console. Les *paramètres* de `Write-Progress` sont pourtant
-identiques dans les deux versions — le code s'exécute sans erreur en 5.1, seul
-le rendu diffère. Un test qui vérifie l'absence d'exception ne détecte rien.
+Windows PowerShell therefore only has the **classic view**: the full-width
+banner anchored at the top of the console. Yet the *parameters* of
+`Write-Progress` are identical in both versions — the code runs without error in
+5.1, only the rendering differs. A test that checks for the absence of an
+exception detects nothing.
 
-| Stratégie | Base                            | Rendu                                                       |
-| --------- | ------------------------------- | ----------------------------------------------------------- |
-| `Bar`     | `Write-Progress`, vue classique | bandeau en haut de console ; la région est effacée à la fin |
-| `Text`    | lignes de statut périodiques    | une ligne tous les 10 % dans le flux ; la dernière reste    |
+| Strategy | Basis                          | Rendering                                                          |
+| -------- | ------------------------------ | ------------------------------------------------------------------ |
+| `Bar`    | `Write-Progress`, classic view | banner at the top of the console; the region is cleared at the end |
+| `Text`   | periodic status lines          | one line every 10% in the stream; the last one stays               |
 
-`Text` existe parce que les décalages d'affichage viennent tous de la
-coexistence d'une **région redessinée** avec un flux de texte qui avance.
-Supprimer la région supprime la classe de bug, plutôt que de la gérer — le même
-arbitrage que celui déjà rendu dans PS7-Core contre la barre inline maison.
+`Text` exists because display shifts all come from a **redrawn region**
+coexisting with a moving text stream. Removing the region removes the class of
+bug instead of managing it — the same trade-off PS7-Core already made against a
+home-made inline bar.
 
-> **Prémisse testée, et écartée.** `Text` a été écrit en supposant que la vue
-> classique produisait des décalages avec les `Write-Host` entrelacés. **C'est
-> faux** — vérifié le 2026-09-08 en terminal réel (Windows Terminal, 5.1.26100),
-> scénarios 3 et 5 puis `-Thorough` : aucune ligne perdue, aucun texte écrasé,
-> aucun résidu de bandeau après complétion. `Bar` est donc le défaut en console,
-> par mesure et non par défaut d'alternative. Ne pas ré-instruire ce procès sans
-> élément nouveau.
+> **Premise tested, and ruled out.** `Text` was written on the assumption that
+> the classic view produced shifts with interleaved `Write-Host` calls. **That is
+> false** — verified on 2026-09-08 in a real terminal (Windows Terminal,
+> 5.1.26100), scenarios 3 and 5 then `-Thorough`: no lost line, no overwritten
+> text, no banner residue after completion. `Bar` is therefore the console
+> default, by measurement and not for lack of an alternative. Do not reopen this
+> case without new evidence.
 >
-> Ce qui reste vrai de `Text` : il est le seul à laisser une **trace** dans la
-> sortie relue après coup, et son rendu est identique en console, en fichier et
-> en tâche planifiée. C'est ce qui lui vaut d'être conservé, et choisi par
-> `Auto` dès que la sortie est redirigée.
+> What remains true of `Text`: it is the only one that leaves a **trace** in
+> output read back later, and it renders identically in a console, in a file and
+> in a scheduled task. That is why it is kept, and why `Auto` picks it as soon as
+> the output is redirected.
 >
-> Non couvert : le **conhost hérité** (un `.cmd` double-cliqué depuis
-> l'Explorateur), où le rendu de la vue classique peut différer.
+> Not covered: the **legacy conhost** (a `.cmd` double-clicked from Explorer),
+> where the classic view may render differently.
 
-Comme dans PS7-Core, la stratégie est résolue **une fois**, par
-`Initialize-EnhancedUI`, jamais par appel :
+As in PS7-Core, the strategy is resolved **once**, by `Initialize-EnhancedUI`,
+never per call:
 
 ```powershell
 Initialize-EnhancedUI                        # Auto
-Initialize-EnhancedUI -ProgressStyle Bar     # force le bandeau
-Initialize-EnhancedUI -ProgressStyle Text    # force les lignes de statut
+Initialize-EnhancedUI -ProgressStyle Bar     # force the banner
+Initialize-EnhancedUI -ProgressStyle Text    # force the status lines
 ```
 
-`Auto` choisit `Text` quand la sortie est **redirigée** — il n'y a alors aucune
-région où dessiner, et `Write-Progress` ne rendrait rien du tout — et `Bar`
-sinon. La bascule affiche **une ligne, une seule fois** : jamais de dégradation
-silencieuse. La stratégie active se lit par `(Get-UIContext).ProgressStyle`.
+`Auto` picks `Text` when the output is **redirected** — there is then no region
+to draw in, and `Write-Progress` would render nothing at all — and `Bar`
+otherwise. The switch prints **one line, only once**: never a silent
+degradation. Read the active strategy with `(Get-UIContext).ProgressStyle`.
 
-> **`Get-UIContext` est le seul accès.** L'état vit dans une variable de module
-> non exportée : `Export-ModuleMember -Variable` ne traverse pas la frontière de
-> sous-module imbriqué. Piège hérité de PS7-Core, payé une fois.
+> **`Get-UIContext` is the only access.** The state lives in a module variable
+> that is not exported: `Export-ModuleMember -Variable` does not cross the
+> nested-submodule boundary. A trap inherited from PS7-Core, paid for once.
 
-## Ce qui n'est pas porté de PS7-Core, et pourquoi
+## What is not ported from PS7-Core, and why
 
-| Élément                            | Raison                                                                                                  |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Backend Spectre                    | `PwshSpectreConsole` est PS7-only, sans équivalent 5.1                                                  |
-| Invite à cases à cocher            | c'est ce que Spectre apportait ; `Read-Host` numéroté la remplace                                       |
-| Vue `Minimal` de `Write-Progress`  | `$PSStyle` n'existe pas avant 7.2                                                                       |
-| P/Invoke VT100 (`Add-Type`)        | ne servait qu'aux invites Spectre ; `Write-Host -ForegroundColor` passe par l'API console, pas par ANSI |
-| `[Console]::OutputEncoding = UTF8` | effets de bord sur tout ce qui écrit ensuite ; on **observe** l'encodage, on ne le modifie pas          |
+| Item                               | Reason                                                                                                |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Spectre backend                    | `PwshSpectreConsole` is PS7-only, with no 5.1 equivalent                                              |
+| Checkbox prompt                    | that is what Spectre provided; a numbered `Read-Host` replaces it                                     |
+| `Minimal` view of `Write-Progress` | `$PSStyle` does not exist before 7.2                                                                  |
+| VT100 P/Invoke (`Add-Type`)        | only served the Spectre prompts; `Write-Host -ForegroundColor` goes through the console API, not ANSI |
+| `[Console]::OutputEncoding = UTF8` | side effects on everything that writes afterwards; the encoding is **observed**, not changed          |
 
-Deux conséquences directes :
+Two direct consequences:
 
-- le filet de `Write-Header` retombe sur `-` dès que la page de code n'est pas
-  UTF-8, ce qui sur une console 5.1 est le cas **courant** (souvent 850 ou 437),
-  là où c'était l'exception en PS7 ;
-- le code évite `[Math]::Min` et `Add-Type`. Ce sont les premières choses qu'un
-  hôte verrouillé en **Constrained Language Mode** refuse, et aucune n'apportait
-  quoi que ce soit. `Get-FileHashExtended` passe d'ailleurs par la cmdlet
-  `Get-FileHash` plutôt que par un flux `[SHA256]` — plus court, et plus
-  susceptible de survivre là-bas.
+- the `Write-Header` rule falls back to `-` as soon as the code page is not
+  UTF-8, which on a 5.1 console is the **common** case (often 850 or 437),
+  whereas it was the exception in PS7;
+- the code avoids `[Math]::Min` and `Add-Type`. They are the first things a host
+  locked down in **Constrained Language Mode** refuses, and neither brought
+  anything. `Get-FileHashExtended` likewise goes through the `Get-FileHash`
+  cmdlet rather than a `[SHA256]` stream — shorter, and more likely to survive
+  there.
 
-> **CLM mesuré sur le poste cible, et écarté.** Diagnostic du 2026-09-09, sous
-> 5.1 et sous pwsh 7.5.4 : `LanguageMode = FullLanguage` dans les deux, Code
-> Integrity usermode `Off`, AppLocker `NotConfigured`. Les précautions ci-dessus
-> restent, elles ne coûtent rien et couvrent un autre poste — mais **ce n'est
-> pas une contrainte active ici**. `Get-StringHash` utilise toujours .NET
-> (aucune cmdlet n'équivaut) et tomberait en CLM ; le mode se lit par
+> **CLM measured on the target machine, and ruled out.** Diagnosis of
+> 2026-09-09, under 5.1 and under pwsh 7.5.4: `LanguageMode = FullLanguage` in
+> both, Code Integrity usermode `Off`, AppLocker `NotConfigured`. The precautions
+> above stay, they cost nothing and cover another machine — but **this is not an
+> active constraint here**. `Get-StringHash` still uses .NET (no cmdlet is
+> equivalent) and would fail in CLM; read the mode with
 > `$ExecutionContext.SessionState.LanguageMode`.
 
-**Deux contraintes réelles relevées sur ce poste, et celles-là mordent :**
+**Two real constraints found on that machine, and these do bite:**
 
-- **`ExecutionPolicy = MachinePolicy=RemoteSigned` sous 5.1**, imposée par GPO,
-  donc non contournable par `Set-ExecutionPolicy -Scope CurrentUser`. Tout
-  `.ps1` arrivé par zip — PS5-Core compris — doit passer par `Unblock-File`.
-- **Le dossier de modules de 5.1 n'est pas celui de PS7** :
-  `Documents\WindowsPowerShell\Modules`, et non `Documents\PowerShell\Modules`
-  que Windows PowerShell ignore. Voir la section Installation.
+- **`ExecutionPolicy = MachinePolicy=RemoteSigned` under 5.1**, imposed by GPO,
+  so `Set-ExecutionPolicy -Scope CurrentUser` cannot bypass it. Any `.ps1` that
+  arrived by zip — PS5-Core included — must go through `Unblock-File`.
+- **The 5.1 module folder is not the PS7 one**:
+  `Documents\WindowsPowerShell\Modules`, not `Documents\PowerShell\Modules`,
+  which Windows PowerShell ignores. See the Installation section.
 
 ## Installation
 
-Depuis la [PowerShell Gallery](https://www.powershellgallery.com/packages/PS5-Core) :
+From the [PowerShell Gallery](https://www.powershellgallery.com/packages/PS5-Core):
 
 ```powershell
 Install-Module -Name PS5-Core -Scope CurrentUser
 ```
 
-Le module est alors sur `PSModulePath` : `Import-Module PS5-Core` suffit, et un
-script peut déclarer sa version minimale en tête, sans contrôle après l'import :
+The module is then on `PSModulePath`: `Import-Module PS5-Core` is enough, and a
+script can declare its minimum version at the top, with no check after the
+import:
 
 ```powershell
 #Requires -Modules @{ ModuleName = 'PS5-Core'; ModuleVersion = '1.2.1' }
 ```
 
-### Sans accès à la PowerShell Gallery
+### Without access to the PowerShell Gallery
 
-Chaque [release GitHub](https://github.com/neuraaak/PS5-Core/releases) porte le même package
-`PS5-Core.<version>.nupkg`, à partir de la 1.2.1. C'est une archive zip :
+Each [GitHub release](https://github.com/neuraaak/PS5-Core/releases) carries the same
+`PS5-Core.<version>.nupkg` package, starting with 1.2.1. It is a zip archive:
 
 ```powershell
 $version = '1.2.1'
@@ -167,256 +169,252 @@ Copy-Item ".\PS5-Core.$version.nupkg" ".\PS5-Core.$version.zip"
 Expand-Archive ".\PS5-Core.$version.zip" -DestinationPath "$modules\PS5-Core\$version"
 ```
 
-### Depuis un clone
+### From a clone
 
-Pour développer, ou suivre `main` : le projet consommateur porte son propre
-script d'installation — un clone hors dossier synchronisé, puis une jonction de
-répertoire vers `PS5-Core/`. C'est le cas décrit dans
-[Utilisation](#utilisation).
+To develop, or to follow `main`: the consuming project carries its own
+installation script — a clone outside any synchronized folder, then a directory
+junction to `PS5-Core/`. This is the case described in [Usage](#usage).
 
-## Utilisation
+## Usage
 
-Après une installation depuis la PowerShell Gallery, `Import-Module PS5-Core`
-suffit. Depuis un clone, le dossier **parent** de `PS5-Core/` va d'abord sur
-`PSModulePath`. Dans les deux cas l'import est unique — `NestedModules` charge les trois sous-modules :
+After an installation from the PowerShell Gallery, `Import-Module PS5-Core` is
+enough. From a clone, the **parent** folder of `PS5-Core/` first goes on
+`PSModulePath`. Either way there is a single import — `NestedModules` loads the three submodules:
 
 ```powershell
-$env:PSModulePath += ";<dossier parent de PS5-Core>"
+$env:PSModulePath += ";<parent folder of PS5-Core>"
 Import-Module PS5-Core
 ```
 
-> **Piège.** Après l'import, les sous-modules ne sont plus des modules de
-> premier niveau : `Get-Module PS5-Core.UI` retourne `$null`. Pour les
-> atteindre :
+> **Trap.** After the import, the submodules are no longer top-level modules:
+> `Get-Module PS5-Core.UI` returns `$null`. To reach them:
 > `(Get-Module PS5-Core).NestedModules | Where-Object Name -eq 'PS5-Core.UI'`.
 
-Dans un script qui utilise un clone, épingler la version **après** l'import :
+In a script that uses a clone, pin the version **after** the import:
 
 ```powershell
 #Requires -Version 5.1
 
-$env:PSModulePath += ";<dossier parent de PS5-Core>"
+$env:PSModulePath += ";<parent folder of PS5-Core>"
 try { Import-Module PS5-Core -ErrorAction Stop }
-catch { throw "PS5-Core introuvable. Lancez le script d'installation du projet." }
+catch { throw "PS5-Core not found. Run the project's installation script." }
 
 $ps5Core = Get-Module PS5-Core
 if ($ps5Core.Version -lt [version]'1.0.0') {
-    throw "PS5-Core $($ps5Core.Version) est trop ancien, 1.0.0 minimum requis."
+    throw "PS5-Core $($ps5Core.Version) is too old, 1.0.0 or later is required."
 }
 ```
 
-> **Avec un clone, n'utilisez pas `#Requires -Modules`.** La directive est évaluée *avant* le
-> corps du script, donc avant que celui-ci ait complété `PSModulePath` : avec
-> une liaison par jonction elle échoue systématiquement. Le contrôle se fait
-> après l'import, et **hors du `try`** — sinon une version insuffisante serait
-> rapportée comme un module introuvable.
+> **With a clone, do not use `#Requires -Modules`.** The directive is evaluated *before* the
+> script body, hence before the script has extended `PSModulePath`: with a
+> junction it always fails. The check happens after the import, and **outside the
+> `try`** — otherwise an insufficient version would be reported as a module that
+> cannot be found.
 
-`CompatiblePSEditions` est délibérément **non déclaré** : le module se charge
-aussi sous PowerShell 7. `PowerShellVersion = '5.1'` est un plancher, pas un
-plafond. C'est ce qui permet de comparer les deux stratégies de progression sur
-un seul poste.
+`CompatiblePSEditions` is deliberately **not declared**: the module also loads
+under PowerShell 7. `PowerShellVersion = '5.1'` is a floor, not a ceiling. That
+is what makes it possible to compare the two progress strategies on a single
+machine.
 
-## Fonctions exportées
+## Exported functions
 
-La surface est **identique à celle de PS7-Core**, au nom du garde près : un
-script écrit pour l'une s'exécute sur l'autre sans modification.
+The surface is **identical to that of PS7-Core**, apart from the name of the
+guard: a script written for one runs on the other unchanged.
 
 ### PS5-Core.Runtime
 
-| Fonction             | Rôle                                                                              |
-| -------------------- | --------------------------------------------------------------------------------- |
-| `Assert-PowerShell5` | Lève si PS < 5.1 (ou `-MinimumVersion`). C'est un plancher : passe aussi sous PS7 |
+| Function             | Role                                                                            |
+| -------------------- | ------------------------------------------------------------------------------- |
+| `Assert-PowerShell5` | Throws if PS < 5.1 (or `-MinimumVersion`). It is a floor: also passes under PS7 |
 
 ### PS5-Core.UI
 
-| Fonction                | Rôle                                                                     |
-| ----------------------- | ------------------------------------------------------------------------ |
-| `Initialize-EnhancedUI` | Initialise l'UI et résout la stratégie (`Auto`/`Bar`/`Text`)             |
-| `Get-UIContext`         | Stratégie active et état d'initialisation                                |
-| `Write-Header`          | En-tête de section                                                       |
-| `Write-StatusMessage`   | Message typé (`Info`, `Success`, `Warning`, `Error`, `Skipped`, `Debug`) |
-| `Write-ProgressBar`     | Progression, rendue selon la stratégie résolue                           |
-| `Write-Summary`         | Résumé de fin d'exécution                                                |
-| `Read-Selection`        | Invite texte numérotée générique                                         |
-| `Read-FolderSelection`  | Racine + sous-dossiers directs, exclusion par nom, sélection optionnelle |
-| `Start-ProgressScope`   | Scope d'exécution ; voir le piège ci-dessous                             |
-| `Read-Confirmation`     | Question oui/non ; rend `-DefaultValue` quand l'entrée est redirigée     |
-| `Read-TextInput`        | Saisie d'une ligne, avec `-Default`, `-AllowEmpty` et `-Validate`        |
-| `Start-Spinner`         | Indicateur d'activité pour un travail de durée inconnue                  |
+| Function                | Role                                                                      |
+| ----------------------- | ------------------------------------------------------------------------- |
+| `Initialize-EnhancedUI` | Initializes the UI and resolves the strategy (`Auto`/`Bar`/`Text`)        |
+| `Get-UIContext`         | Active strategy and initialization state                                  |
+| `Write-Header`          | Section header                                                            |
+| `Write-StatusMessage`   | Typed message (`Info`, `Success`, `Warning`, `Error`, `Skipped`, `Debug`) |
+| `Write-ProgressBar`     | Progress, rendered according to the resolved strategy                     |
+| `Write-Summary`         | End-of-run summary                                                        |
+| `Read-Selection`        | Generic numbered text prompt                                              |
+| `Read-FolderSelection`  | Root + direct subfolders, exclusion by name, optional selection           |
+| `Start-ProgressScope`   | Execution scope; see the trap below                                       |
+| `Read-Confirmation`     | Yes/no question; returns `-DefaultValue` when the input is redirected     |
+| `Read-TextInput`        | Reads one line, with `-Default`, `-AllowEmpty` and `-Validate`            |
+| `Start-Spinner`         | Activity indicator for work of unknown duration                           |
 
-> **Piège de scope.** Aucune stratégie n'ouvre de région live, donc
-> `Start-ProgressScope` n'a rien à monter — mais **c'est un vrai scope**,
-> invoqué via `&` comme celui de PS7-Core. C'est délibéré : un passe-plat sans
-> scope ferait « marcher » ici du code qui casserait une fois porté sous
-> PS7-Core. Toute variable réaffectée dans le scriptblock (`=`, `+=`, `++`) crée
-> une copie locale perdue à la sortie ; muter un membre d'objet
-> (`$table[$k] = $v`, `$liste.Add(...)`) fonctionne. Pour accumuler, utiliser
-> `[System.Collections.Generic.List[object]]`.
+> **Scope trap.** No strategy opens a live region, so `Start-ProgressScope` has
+> nothing to set up — but **it is a real scope**, invoked with `&` like the
+> PS7-Core one. This is deliberate: a pass-through without a scope would make code
+> "work" here that would break once ported to PS7-Core. Any variable reassigned
+> in the scriptblock (`=`, `+=`, `++`) creates a local copy lost on exit; mutating
+> an object member (`$table[$k] = $v`, `$list.Add(...)`) works. To accumulate,
+> use `[System.Collections.Generic.List[object]]`.
 
-`Start-Spinner` couvre le travail dont on ignore la durée, là où
-`Write-ProgressBar` n'a aucun pourcentage à afficher. Il **n'anime rien** ici :
-il annonce, puis exécute — animer demanderait un runspace concurrent pour un
-gain purement cosmétique.
+`Start-Spinner` covers work whose duration is unknown, where
+`Write-ProgressBar` has no percentage to show. It **animates nothing** here: it
+announces, then runs — animating would need a concurrent runspace for a purely
+cosmetic gain.
 
-`Start-Spinner` et `Start-ProgressScope` se refusent mutuellement, **dans les
-deux sens**. La contrainte vient de PS7-Core, où Spectre ne sait empiler ni un
-Status dans un Progress ni l'inverse. Elle n'a pas de raison technique d'être
-ici, et c'est délibéré : autoriser en 5.1 ce que PS7-Core refuse ferait
-« marcher » du code qui casserait une fois porté — le même raisonnement que
-pour le scope ci-dessus.
+`Start-Spinner` and `Start-ProgressScope` refuse each other, **in both
+directions**. The constraint comes from PS7-Core, where Spectre can stack
+neither a Status inside a Progress nor the reverse. There is no technical reason
+for it here, and it is deliberate: allowing in 5.1 what PS7-Core refuses would
+make code "work" that would break once ported — the same reasoning as for the
+scope above.
 
-#### Invites sans console
+#### Prompts without a console
 
-`Read-Confirmation` et `Read-TextInput` ne peuvent pas bloquer sur un hôte où
-l'entrée est redirigée (CI, pipe, harnais de test). La règle est unique :
-**rendre le défaut s'il existe, lever sinon.**
+`Read-Confirmation` and `Read-TextInput` must not block on a host where the
+input is redirected (CI, pipe, test harness). There is a single rule: **return
+the default if there is one, throw otherwise.**
 
-| Appel                                              | Entrée redirigée           |
-| -------------------------------------------------- | -------------------------- |
-| `Read-Confirmation -Message m`                     | `$false` (+ avertissement) |
-| `Read-Confirmation -Message m -DefaultValue $true` | `$true` (+ avertissement)  |
-| `Read-TextInput -Message m -Default d`             | `d` (+ avertissement)      |
-| `Read-TextInput -Message m`                        | **lève**                   |
+| Call                                               | Redirected input     |
+| -------------------------------------------------- | -------------------- |
+| `Read-Confirmation -Message m`                     | `$false` (+ warning) |
+| `Read-Confirmation -Message m -DefaultValue $true` | `$true` (+ warning)  |
+| `Read-TextInput -Message m -Default d`             | `d` (+ warning)      |
+| `Read-TextInput -Message m`                        | **throws**           |
 
-`Read-Confirmation` a toujours un défaut, donc ne lève jamais : une exécution
-sans surveillance ne confirme rien que personne n'a approuvé. `Read-TextInput`
-n'en a pas toujours, et rendre `''` en silence laisserait un script continuer
-avec une valeur que personne n'a choisie. `-Default` est soumis aux mêmes
-règles qu'une saisie : vide sans `-AllowEmpty`, ou refusé par `-Validate`, il
-lève plutôt que de passer sans contrôle.
+`Read-Confirmation` always has a default, so it never throws: an unattended run
+confirms nothing that nobody approved. `Read-TextInput` does not always have
+one, and silently returning `''` would let a script carry on with a value nobody
+chose. `-Default` is held to the same rules as a typed answer: empty without
+`-AllowEmpty`, or rejected by `-Validate`, it throws rather than passing through
+unchecked.
 
-Il n'y a **pas** de commutateur `-Force` : l'appelant qui veut piloter le mode
-non interactif fournit déjà `-DefaultValue` / `-Default`.
+There is **no** `-Force` switch: a caller that wants to drive the
+non-interactive mode already supplies `-DefaultValue` / `-Default`.
 
-Le paramètre `-Spinner` de `Start-Spinner` est accepté mais ignoré : il existe
-pour que la signature reste identique à celle de PS7-Core, où il choisit le
-style d'animation Spectre.
+The `-Spinner` parameter of `Start-Spinner` is accepted but ignored: it exists
+so that the signature stays identical to the PS7-Core one, where it selects the
+Spectre animation style.
 
 ### PS5-Core.Crypto
 
-| Fonction               | Rôle                                                     |
-| ---------------------- | -------------------------------------------------------- |
-| `Get-FileHashExtended` | Hash d'un fichier (SHA256 / SHA1 / MD5), chemin littéral |
-| `Get-StringHash`       | Hash d'une chaîne                                        |
-| `Test-FileIntegrity`   | Compare un fichier à un hash attendu                     |
+| Function               | Role                                               |
+| ---------------------- | -------------------------------------------------- |
+| `Get-FileHashExtended` | Hash of a file (SHA256 / SHA1 / MD5), literal path |
+| `Get-StringHash`       | Hash of a string                                   |
+| `Test-FileIntegrity`   | Compares a file with an expected hash              |
 
-### Logging fichier
+### File logging
 
-Le logging est **opt-in** : tant que `Initialize-Logging` n'a pas été
-appelé, rien n'est écrit et aucun fichier n'est créé.
+Logging is **opt-in**: until `Initialize-Logging` has been called, nothing is
+written and no file is created.
 
 ```powershell
 Import-Module PS5-Core
-Initialize-Logging -Path "$env:LOCALAPPDATA\MonScript\run.log"
+Initialize-Logging -Path "$env:LOCALAPPDATA\MyScript\run.log"
 
-Write-StatusMessage "Traitement démarré" -Type Info   # affiche ET logue
-Write-Log -Message "détail interne" -Level Debug      # logue seulement
+Write-StatusMessage "Processing started" -Type Info   # displays AND logs
+Write-Log -Message "internal detail" -Level Debug     # logs only
 ```
 
-| Fonction | Rôle |
+| Function | Role |
 | --- | --- |
-| `Initialize-Logging -Path <f> [-MinimumLevel <n>]` | Active le log. Peut lever si le chemin est inutilisable. |
-| `Write-Log -Message <m> [-Level <n>]` | Écrit une ligne. Ne lève jamais. |
-| `Get-LogContext` | État courant : `Enabled`, `Path`, `MinimumLevel`. |
+| `Initialize-Logging -Path <f> [-MinimumLevel <n>]` | Turns the log on. May throw if the path is unusable. |
+| `Write-Log -Message <m> [-Level <n>]` | Writes one line. Never throws. |
+| `Get-LogContext` | Current state: `Enabled`, `Path`, `MinimumLevel`. |
 
-Niveaux : `Debug` < `Info` (défaut) < `Warning` < `Error`.
+Levels: `Debug` < `Info` (default) < `Warning` < `Error`.
 
-`Write-StatusMessage` et `Write-Header` alimentent le log automatiquement.
-`Write-ProgressBar` non : la progression noierait la trace.
+`Write-StatusMessage` and `Write-Header` feed the log automatically.
+`Write-ProgressBar` does not: progress would drown the trace.
 
-Il n'y a **pas de rotation** : pour un fichier par exécution, mettre un
-horodatage dans le `-Path`. Un échec d'écriture désactive le log et émet un
-avertissement, sans interrompre le script.
+There is **no rotation**: for one file per run, put a timestamp in `-Path`. A
+write failure disables the log and emits a warning, without interrupting the
+script.
 
-## Encodage des fichiers source
+## Source file encoding
 
-Les `.ps1`, `.psm1` et `.psd1` sont en **UTF-8 avec BOM**, et doivent le rester.
-Sans BOM, Windows PowerShell 5.1 lit un script comme de l'ANSI et corrompt tout
-caractère accentué — y compris dans les chaînes littérales. C'est une contrainte
-propre à 5.1 : PowerShell 7 suppose UTF-8 par défaut et ne la partage pas.
+The `.ps1`, `.psm1` and `.psd1` files are in **UTF-8 with BOM**, and must stay
+so. Without a BOM, Windows PowerShell 5.1 reads a script as ANSI and corrupts
+any non-ASCII character — including in string literals. This constraint is
+specific to 5.1: PowerShell 7 assumes UTF-8 by default and does not share it.
 
-## Versionnage
+## Versioning
 
-**Un seul numéro pour toute la bibliothèque** : les quatre manifestes portent le
-même `ModuleVersion` et bougent ensemble. Les sous-modules ne s'expédient jamais
-seuls, donc une version propre à chacun ne renseignerait personne et ne ferait
-que dériver. `ModuleVersion` fait foi ; les blocs `.NOTES` ne portent pas de
-numéro, et l'historique cumulatif vit dans le seul `ReleaseNotes` de la racine.
+**A single number for the whole library**: the four manifests carry the same
+`ModuleVersion` and move together. The submodules never ship on their own, so a
+version of their own would inform nobody and only drift. `ModuleVersion` is
+authoritative; the `.NOTES` blocks carry no number, and the cumulative history
+lives only in the root `ReleaseNotes`.
 
-## Publication
+## Release
 
-1. Monter la version des quatre manifestes en une commande :
+1. Bump the version of the four manifests in one command:
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Update-Version.ps1 -Version 1.3.0
    ```
 
-2. Décrire la version dans `CHANGELOG.md` et dans `ReleaseNotes` du manifeste
-   racine (affiché par la PowerShell Gallery). La CI refuse un oubli.
-3. Fusionner sur `main`. Si le tag `vX.Y.Z` n'existe pas encore, `02-tag-sync`
-   le crée avec la release GitHub, puis `03-publish` publie le module sur la
-   PowerShell Gallery et joint le `.nupkg` à la release. Une fusion sans
-   changement de version ne publie rien.
+2. Describe the version in `CHANGELOG.md` and in `ReleaseNotes` of the root
+   manifest (shown by the PowerShell Gallery). CI rejects an omission.
+3. Merge into `main`. If the `vX.Y.Z` tag does not exist yet, `02-tag-sync`
+   creates it with the GitHub release, then `03-publish` publishes the module to
+   the PowerShell Gallery and attaches the `.nupkg` to the release. A merge
+   without a version change publishes nothing.
 
-Une version publiée ne peut pas être remplacée. Détails et reprise sur échec :
+A published version cannot be replaced. Details and failure recovery:
 [.github/workflows/README.md](.github/workflows/README.md).
 
-## Ajouter une fonction
+## Adding a function
 
-Mettre à jour `FunctionsToExport` du `.psd1` **du sous-module et de la
-racine** — sinon la fonction n'est pas visible à l'import.
+Update `FunctionsToExport` in the `.psd1` **of the submodule and of the root** —
+otherwise the function is not visible on import.
 
 ## Tests
 
-Les contrôles de la CI, en une commande :
+The CI checks, in one command:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Invoke-Check.ps1
 ```
 
-La suite complète, plus large, se lance à part :
+The full suite, which is broader, runs separately:
 
 ```powershell
-.\tests\Test-PS5Core.ps1                        # suite automatisée, stratégie Bar
-.\tests\Test-PS5Core.ps1 -ProgressStyle Text    # même suite, stratégie Text
+.\tests\Test-PS5Core.ps1                        # automated suite, Bar strategy
+.\tests\Test-PS5Core.ps1 -ProgressStyle Text    # same suite, Text strategy
 ```
 
-La suite doit passer dans les **deux** stratégies. Elle ne juge aucun rendu :
-elle vérifie des contrats (bornes, refus, parité du piège de portée) et compare
-le hachage à des vecteurs de référence publics.
+The suite must pass in **both** strategies. It judges no rendering: it checks
+contracts (bounds, refusals, scope-trap parity) and compares hashing with public
+reference vectors.
 
-### Comparaison des deux stratégies
+### Comparing the two strategies
 
 ```powershell
 .\tests\Show-UiProgress.Bar.ps1
 .\tests\Show-UiProgress.Text.ps1
 ```
 
-Deux volets, définis dans `tests/UiProgressChecks.ps1` — partagé par les deux
-lanceurs, pour que les stratégies soient mesurées exactement pareil et ne
-dérivent pas l'une de l'autre :
+Two parts, defined in `tests/UiProgressChecks.ps1` — shared by the two
+launchers, so that the strategies are measured in exactly the same way and do
+not drift apart:
 
-- **Robustesse** — assertions exécutables sans terminal (`-SkipVisual`) :
-  bornes, paramètres refusés, `$null` sur paramètre obligatoire, imbrication de
-  scope, remise à plat après exception, parité du piège de portée enfant.
-- **Rendu** — six scénarios à inspecter **à l'œil** (`-OnlyVisual`), dont les
-  trois qui décident : progression avec messages entrelacés, ligne partielle
-  (`-NoNewline`) suivie d'une progression, et ce qu'il reste dans la sortie une
-  fois l'activité terminée. `-Thorough` ajoute la charge d'impression.
+- **Robustness** — assertions that run without a terminal (`-SkipVisual`):
+  bounds, refused parameters, `$null` on a mandatory parameter, scope nesting,
+  reset after an exception, child-scope trap parity.
+- **Rendering** — six scenarios to inspect **by eye** (`-OnlyVisual`), including
+  the three that decide: progress with interleaved messages, a partial line
+  (`-NoNewline`) followed by progress, and what is left in the output once the
+  activity has completed. `-Thorough` adds the printing load.
 
-> Le volet rendu n'a de sens que dans un **vrai terminal**. En sortie redirigée
-> `Write-Progress` ne dessine rien : le volet `Bar` serait vide et la
-> comparaison truquée en faveur de `Text`. Le script le signale s'il détecte une
+> The rendering part only makes sense in a **real terminal**. With redirected
+> output `Write-Progress` draws nothing: the `Bar` part would be empty and the
+> comparison rigged in favour of `Text`. The script says so if it detects a
 > redirection.
 
-C'est ce volet qui doit trancher la stratégie par défaut. Aucune assertion ne
-sait répondre à « est-ce que ça s'affiche proprement » — seul un humain devant
-une vraie console le peut.
+This is the part that must settle the default strategy. No assertion can answer
+"does it display cleanly" — only a human in front of a real console can.
 
-## Contribuer
+## Contributing
 
-Voir [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Licence
+## License
 
 [MIT](LICENSE)

@@ -1,23 +1,23 @@
 ﻿<#
 .SYNOPSIS
-    Contrôle de la stratégie de progression « Bar » : robustesse + rendu.
+    Checks the "Bar" progress strategy: robustness + rendering.
 
 .DESCRIPTION
-    Lanceur mince. Tous les scénarios vivent dans UiProgressChecks.ps1, partagé
-    avec Show-UiProgress.Text.ps1 : c'est la seule façon d'être sûr que les deux
-    stratégies sont mesurées exactement pareil.
+    Thin launcher. All the scenarios live in UiProgressChecks.ps1, shared with
+    Show-UiProgress.Text.ps1: it is the only way to be sure that both strategies
+    are measured in exactly the same way.
 
-    Le volet rendu n'a de sens que dans un VRAI terminal : en sortie redirigée,
-    Write-Progress ne dessine rien et la comparaison serait faussée.
+    The rendering part only makes sense in a REAL terminal: with redirected
+    output, Write-Progress draws nothing and the comparison would be skewed.
 
 .PARAMETER SkipVisual
-    N'exécute que les assertions de robustesse. Utilisable sans terminal.
+    Runs only the robustness assertions. Usable without a terminal.
 
 .PARAMETER OnlyVisual
-    N'exécute que le volet visuel.
+    Runs only the visual part.
 
 .PARAMETER Thorough
-    Ajoute le scénario de charge d'impression (un message par item).
+    Adds the printing-load scenario (one message per item).
 
 .EXAMPLE
     .\Show-UiProgress.Bar.ps1

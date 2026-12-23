@@ -3,36 +3,36 @@
     Console UI module for Windows PowerShell 5.1.
 
 .DESCRIPTION
-    Sortie console sans aucune dépendance externe, avec deux stratégies de
-    progression interchangeables :
+    Console output with no external dependency, with two interchangeable
+    progress strategies:
 
-      Bar   Write-Progress, vue classique 5.1 (bandeau en haut de console).
-      Text  lignes de statut périodiques dans le flux, aucune région redessinée.
+      Bar   Write-Progress, classic 5.1 view (banner at the top of the console).
+      Text  periodic status lines in the stream, no redrawn region.
 
-    Ce que PS5-Core NE porte PAS de PS7-Core, et pourquoi :
+    What PS5-Core does NOT port from PS7-Core, and why:
 
-      - le backend Spectre. PwshSpectreConsole est PS7-only, il n'a pas
-        d'équivalent 5.1. Il n'y a donc rien à choisir de ce côté.
-      - la vue 'Minimal' de Write-Progress. Elle arrive avec $PSStyle en
-        PowerShell 7.2 et c'est elle que le backend natif de PS7-Core suppose.
-        $PSStyle n'existe pas en 5.1 : seule la vue classique est disponible.
+      - the Spectre backend. PwshSpectreConsole is PS7-only and has no 5.1
+        equivalent, so there is nothing to choose on that side.
+      - the 'Minimal' view of Write-Progress. It arrived with $PSStyle in
+        PowerShell 7.2, and the native PS7-Core backend assumes it.
+        $PSStyle does not exist in 5.1: only the classic view is available.
 
-    C'est ce second point qui justifie l'existence des deux stratégies. L'axe de
-    variation de PS7-Core était le backend, parce que deux moteurs de rendu
-    complets s'y opposaient. Ici messages, en-tête et sélection sont identiques
-    d'une stratégie à l'autre : le seul point de variation est la progression,
-    et l'axe le dit.
+    That second point is what justifies the two strategies. The axis of
+    variation in PS7-Core was the backend, because two complete rendering
+    engines competed there. Here messages, header and selection are identical
+    from one strategy to the other: the only point of variation is progress,
+    and the axis says so.
 
-    Les PRINCIPES de PS7-Core sont conservés tels quels :
-      - la stratégie est résolue UNE FOIS par Initialize-EnhancedUI, jamais par
-        appel : le choix dépend de l'environnement, pas du site d'appel ;
-      - aucune fonction publique n'expose de paramètre de stratégie, et le code
-        appelant est identique dans les deux modes ;
-      - les deux implémentations sont dot-sourcées TOUJOURS, ce qui permet de
-        forcer l'une ou l'autre depuis n'importe quel poste et rend les deux
-        testables sans machine dédiée ;
-      - 'Auto' annonce sa bascule par une ligne, une seule fois : jamais de
-        dégradation silencieuse.
+    The PRINCIPLES of PS7-Core are kept as they are:
+      - the strategy is resolved ONCE by Initialize-EnhancedUI, never per call:
+        the choice depends on the environment, not on the call site;
+      - no public function exposes a strategy parameter, and the calling code
+        is identical in both modes;
+      - both implementations are ALWAYS dot-sourced, which makes it possible to
+        force either one from any machine and to test both without a dedicated
+        machine;
+      - 'Auto' announces its switch with one line, only once: never a silent
+        degradation.
 
 .NOTES
     Author:  Neuraaak
@@ -47,30 +47,30 @@ $script:UIContext = @{
     Initialized   = $false
 }
 
-# Activity name -> dernier palier de 10 % déjà imprimé, pour la stratégie Text.
+# Activity name -> last 10% step already printed, for the Text strategy.
 $script:ProgressTextState = @{}
 
-# Sentinelle d'imbrication. Aucune des deux stratégies n'ouvre de région live,
-# donc rien d'autre ne permet de détecter une imbrication.
+# Nesting sentinel. Neither strategy opens a live region, so nothing else can
+# detect nesting.
 $script:InProgressScope = $false
 
-# Sentinelle d'imbrication de Start-Spinner, pour la même raison que celle
-# ci-dessus : l'état ne se déduit d'aucune région live, il faut le porter.
+# Nesting sentinel for Start-Spinner, for the same reason as the one above: the
+# state cannot be deduced from any live region, it has to be carried.
 $script:InSpinner = $false
 
-# L'avis de bascule d'Auto est émis une fois par session, pas par appel.
+# The Auto switch notice is issued once per session, not per call.
 $script:AutoNoticeShown = $false
 
-# Résolution du logger de PS5-Core.Runtime, faite UNE SEULE FOIS. L'appel
-# traverse la frontière de sous-module imbriqué : c'est un chemin que le projet
-# n'empruntait pas avant le logging, et une sonde de test le couvre.
-# Le drapeau séparé évite de re-sonder à chaque appel quand la fonction est
-# absente (import direct de PS5-Core.UI, hors du méta-module).
+# Resolution of the PS5-Core.Runtime logger, done ONLY ONCE. The call crosses
+# the nested-submodule boundary: the project did not use that path before
+# logging, and a test probe covers it.
+# The separate flag avoids probing again on every call when the function is
+# missing (direct import of PS5-Core.UI, outside the meta-module).
 $script:LogWriterProbed = $false
 $script:LogWriter = $null
 
-# Correspondance Type d'affichage -> niveau de log. Success et Skipped sont de
-# l'information : ils ne méritent pas un niveau à eux.
+# Display Type -> log level mapping. Success and Skipped are information: they
+# do not deserve a level of their own.
 $script:LogLevelForType = @{
     Info    = 'Info'
     Success = 'Info'
@@ -92,8 +92,8 @@ function Write-TeeLog {
     }
     if ($null -eq $script:LogWriter) { return }
 
-    # Write-Log ne lève jamais, mais l'affichage passe avant la trace : si cette
-    # garantie changeait un jour, le tee ne doit toujours rien casser.
+    # Write-Log never throws, but display comes before the trace: should that
+    # guarantee ever change, the tee must still break nothing.
     try { & $script:LogWriter -Message $Message -Level $Level } catch { }
 }
 
@@ -116,30 +116,30 @@ function Write-TeeLog {
     Initializes the UI system and resolves the progress strategy.
 
 .DESCRIPTION
-    'Auto' choisit Text quand la sortie est redirigée — il n'y a alors aucune
-    région de console où dessiner un bandeau, et Write-Progress ne rendrait
-    rien du tout — et Bar sinon. La bascule est annoncée une fois.
+    'Auto' picks Text when the output is redirected - there is then no console
+    region to draw a banner in, and Write-Progress would render nothing at all -
+    and Bar otherwise. The switch is announced once.
 
-    'Bar' et 'Text' forcent la stratégie, y compris là où Auto aurait choisi
-    l'autre. C'est ainsi que les deux sont comparées côte à côte sur un même
-    poste, ce qui est le seul moyen de trancher la question du rendu.
+    'Bar' and 'Text' force the strategy, including where Auto would have picked
+    the other one. That is how the two are compared side by side on a single
+    machine, which is the only way to settle the rendering question.
 
-    Contrairement à PS7-Core, cette fonction ne touche NI à l'encodage de
-    sortie NI au mode VT100 de la console. Le VT100 n'y servait qu'aux invites
-    Spectre, absentes ici ; et forcer [Console]::OutputEncoding sur un hôte 5.1
-    a des effets de bord sur tout ce qui écrit ensuite. On observe l'encodage
-    (voir Get-RuleCharPS5), on ne le modifie pas.
+    Unlike PS7-Core, this function touches NEITHER the output encoding NOR the
+    VT100 mode of the console. VT100 only served the Spectre prompts there, which
+    are absent here; and forcing [Console]::OutputEncoding on a 5.1 host has side
+    effects on everything that writes afterwards. The encoding is observed (see
+    Get-RuleCharPS5), not changed.
 
 .PARAMETER ProgressStyle
-    Auto (défaut), Bar, ou Text. Passer ce paramètre re-résout la stratégie même
-    si l'UI est déjà initialisée.
+    Auto (default), Bar, or Text. Passing this parameter resolves the strategy
+    again even if the UI is already initialized.
 
 .EXAMPLE
     Initialize-EnhancedUI
 
 .EXAMPLE
     Initialize-EnhancedUI -ProgressStyle Text
-    Force les lignes de statut, y compris dans un vrai terminal.
+    Forces the status lines, even in a real terminal.
 
 .OUTPUTS
     Hashtable containing UI context information.
@@ -223,30 +223,29 @@ function Get-UIContext {
     Runs a scriptblock inside a progress scope.
 
 .DESCRIPTION
-    Aucune des deux stratégies n'ouvre de région live : il n'y a rien à monter
-    ni à démonter, et Write-ProgressBar fonctionne aussi bien hors de tout
-    scope. La fonction est néanmoins conservée, et reste un VRAI scope invoqué
-    via '&', pour deux raisons.
+    Neither strategy opens a live region: there is nothing to set up or tear
+    down, and Write-ProgressBar works just as well outside any scope. The
+    function is kept nonetheless, and remains a REAL scope invoked with '&', for
+    two reasons.
 
-    D'abord la parité d'API : un script écrit pour PS7-Core s'exécute ici sans
-    modification. Ensuite, et surtout, la parité de PIÈGE — le piège de portée
-    enfant ci-dessous se comporte à l'identique dans les deux bibliothèques. Un
-    passe-plat qui n'ouvrirait pas de scope ferait « marcher » du code qui
-    casserait une fois porté sous PS7-Core, ce qui est bien pire qu'un scope
-    inutile.
+    First, API parity: a script written for PS7-Core runs here unchanged. Then,
+    and above all, TRAP parity - the child-scope trap below behaves identically
+    in both libraries. A pass-through that opened no scope would make code
+    "work" that would break once ported to PS7-Core, which is far worse than a
+    useless scope.
 
-    Ne supporte pas l'imbrication, dans aucune des deux stratégies.
+    Does not support nesting, in either strategy.
 
-    IMPORTANT (scope enfant) : le scriptblock s'exécute dans un scope enfant.
-    Toute variable réaffectée dedans (=, +=, ++) crée une copie locale perdue à
-    la sortie. Muter un membre d'objet ($table[$k] = $v, $liste.Add(...))
-    fonctionne. Pour accumuler, utiliser
-    [System.Collections.Generic.List[object]] et .Add() plutôt que += sur un tableau.
+    IMPORTANT (child scope): the scriptblock runs in a child scope. Any variable
+    reassigned inside it (=, +=, ++) creates a local copy lost on exit. Mutating
+    an object member ($table[$k] = $v, $list.Add(...)) works. To accumulate, use
+    [System.Collections.Generic.List[object]] and .Add() rather than += on an
+    array.
 
 .PARAMETER ScriptBlock
-    The work to run. Reçoit un argument positionnel, toujours $null : il
-    n'existe pas de contexte de progression en 5.1. Le paramètre existe pour que
-    la signature reste celle de PS7-Core.
+    The work to run. Receives one positional argument, always $null: there is no
+    progress context in 5.1. The argument exists so that the signature stays the
+    PS7-Core one.
 
 .EXAMPLE
     Start-ProgressScope -ScriptBlock {
@@ -271,9 +270,9 @@ function Start-ProgressScope {
         throw "Start-ProgressScope does not support nesting."
     }
 
-    # Miroir du refus posé par Start-Spinner. Contrat repris de PS7-Core, où il
-    # vient d'une limite de Spectre : les deux bibliothèques partagent leur
-    # surface publique, un script valide sur l'une ne doit pas casser sur l'autre.
+    # Mirror of the refusal made by Start-Spinner. Contract taken from PS7-Core,
+    # where it comes from a Spectre limitation: the two libraries share their
+    # public surface, a script valid on one must not break on the other.
     if ($script:InSpinner) {
         throw "Start-ProgressScope cannot run inside Start-Spinner."
     }
@@ -305,11 +304,11 @@ function Start-ProgressScope {
 function Write-StatusMessage {
     [CmdletBinding()]
     param (
-        # AllowNull + AllowEmptyString : sans eux, passer $null à un paramètre
-        # Mandatory ne lève PAS, PowerShell ouvre une invite interactive et le
-        # script se fige indéfiniment. Pour une fonction d'affichage, un blocage
-        # est le pire résultat possible : on accepte, et on imprime une ligne
-        # vide. Piège hérité de PS7-Core, payé une fois, pas deux.
+        # AllowNull + AllowEmptyString: without them, passing $null to a Mandatory
+        # parameter does NOT throw, PowerShell opens an interactive prompt and the
+        # script hangs forever. For a display function, blocking is the worst
+        # possible outcome: accept it, and print an empty line. A trap inherited
+        # from PS7-Core, paid for once, not twice.
         [Parameter(Mandatory = $true, Position = 0)]
         [AllowNull()]
         [AllowEmptyString()]
@@ -335,8 +334,8 @@ function Write-StatusMessage {
     Displays a progress indicator for operations.
 
 .DESCRIPTION
-    Route vers la stratégie résolue à l'initialisation. L'appel est identique
-    dans les deux cas ; seul le rendu diffère.
+    Routes to the strategy resolved at initialization. The call is identical in
+    both cases; only the rendering differs.
 
 .PARAMETER Activity
     The activity description.
@@ -351,15 +350,15 @@ function Write-StatusMessage {
     Additional status information to display.
 
 .PARAMETER Id
-    Progress bar ID for nested bars. Stratégie Bar uniquement : la stratégie
-    Text n'a pas de région, donc rien à imbriquer.
+    Progress bar ID for nested bars. Bar strategy only: the Text strategy has no
+    region, so there is nothing to nest.
 
 .PARAMETER ParentId
-    Parent progress bar ID. Stratégie Bar uniquement.
+    Parent progress bar ID. Bar strategy only.
 
 .PARAMETER Completed
-    Marque l'activité terminée. En Bar la région est effacée ; en Text une
-    dernière ligne est écrite et reste dans le flux.
+    Marks the activity as completed. In Bar the region is cleared; in Text a last
+    line is written and stays in the stream.
 
 .EXAMPLE
     Write-ProgressBar -Activity "Processing files" -Current 50 -Total 100
@@ -407,9 +406,9 @@ function Write-ProgressBar {
     Displays a formatted header.
 
 .DESCRIPTION
-    Un titre encadré de traits horizontaux. Le filet retombe sur '-' dès que la
-    sortie est redirigée ou que la page de code n'est pas UTF-8 — ce qui, sur
-    une console 5.1, est le cas courant.
+    A title framed by horizontal rules. The rule falls back to '-' as soon as the
+    output is redirected or the code page is not UTF-8 - which, on a 5.1 console,
+    is the common case.
 
 .PARAMETER Title
     The header title.
@@ -470,16 +469,15 @@ function Write-Summary {
     Prompts the user to pick a subset of items.
 
 .DESCRIPTION
-    Invite texte numérotée : "1,3,5", "*" pour tout, vide pour rien. Les
-    éléments sont retournés tels quels, type d'origine préservé.
+    Numbered text prompt: "1,3,5", "*" for all, empty for none. Items are
+    returned as they are, original type preserved.
 
-    Il n'y a pas d'invite à cases à cocher en 5.1 — c'est ce que Spectre
-    apportait à PS7-Core, et il n'a pas d'équivalent sans dépendance.
+    There is no checkbox prompt in 5.1 - that is what Spectre brought to
+    PS7-Core, and it has no dependency-free equivalent.
 
-    L'invite exige une vraie console. Quand l'entrée est redirigée (tâche
-    planifiée, appel par pipe), aucune invite n'est possible : la fonction
-    avertit et retourne tous les éléments inchangés, de sorte que l'appelant se
-    comporte comme si aucun filtrage n'avait été demandé.
+    The prompt requires a real console. When the input is redirected (scheduled
+    task, piped call), no prompt is possible: the function warns and returns all
+    items unchanged, so the caller behaves as if no filtering had been requested.
 
 .PARAMETER Items
     The items to choose from. Returned as-is, so any type is preserved.
@@ -542,12 +540,12 @@ function Read-Selection {
     Scans a root folder's direct subfolders, then prompts the user to pick which to keep.
 
 .DESCRIPTION
-    Les candidats sont les sous-dossiers DIRECTS du dossier racine, jamais la
-    racine elle-même ni un descendant plus profond. Tout candidat dont le nom
-    matche -ExcludeName (insensible à la casse) est écarté.
+    Candidates are the DIRECT subfolders of the root folder, never the root
+    itself nor a deeper descendant. Any candidate whose name matches -ExcludeName
+    (case-insensitive) is left out.
 
-    Sans -Interactive, tous les candidats sont retournés tels quels. Avec,
-    Read-Selection affiche l'invite et seuls les dossiers cochés sont retournés.
+    Without -Interactive, all candidates are returned as they are. With it,
+    Read-Selection shows the prompt and only the selected folders are returned.
 
 .PARAMETER Path
     The root folder to scan. Must exist.
@@ -634,7 +632,7 @@ function Read-FolderSelection {
     Boolean.
 
 .EXAMPLE
-    if (Read-Confirmation -Message 'Supprimer le dossier ?') { Remove-Item $path }
+    if (Read-Confirmation -Message 'Delete the folder?') { Remove-Item $path }
 #>
 function Read-Confirmation {
     [CmdletBinding()]
@@ -653,8 +651,8 @@ function Read-Confirmation {
     }
 
     if ([Console]::IsInputRedirected) {
-        $choix = if ($DefaultValue) { 'oui' } else { 'non' }
-        Write-StatusMessage "Input is redirected, confirmation skipped: answering '$choix'." -Type Warning
+        $answer = if ($DefaultValue) { 'yes' } else { 'no' }
+        Write-StatusMessage "Input is redirected, confirmation skipped: answering '$answer'." -Type Warning
         return $DefaultValue
     }
 
@@ -770,7 +768,7 @@ function Read-TextInput {
     Whatever the scriptblock returns.
 
 .EXAMPLE
-    $releases = Start-Spinner -Message 'Appel de l''API' -ScriptBlock {
+    $releases = Start-Spinner -Message 'Calling the API' -ScriptBlock {
         Invoke-RestMethod https://example.invalid/releases
     }
 #>

@@ -1,25 +1,24 @@
 ﻿<#
 .SYNOPSIS
-    Scénarios partagés par Show-UiProgress.Bar.ps1 et Show-UiProgress.Text.ps1.
+    Scenarios shared by Show-UiProgress.Bar.ps1 and Show-UiProgress.Text.ps1.
 
 .DESCRIPTION
-    Un seul fichier de scénarios, deux lanceurs minces. Deux scripts autonomes
-    auraient dérivé l'un de l'autre, or c'est justement un outil censé COMPARER
-    les deux stratégies : s'ils ne mesurent pas exactement la même chose, la
-    comparaison ne vaut rien.
+    A single scenario file, two thin launchers. Two standalone scripts would have
+    drifted apart, yet this is precisely a tool meant to COMPARE the two
+    strategies: if they do not measure exactly the same thing, the comparison is
+    worthless.
 
-    Deux volets :
+    Two parts:
 
-      Robustesse  assertions exécutables sans terminal (-SkipVisual). Elles
-                  vérifient que rien ne lève et que les contrats tiennent.
-      Rendu       sortie à inspecter À L'ŒIL (-OnlyVisual). Aucune assertion :
-                  c'est l'humain qui tranche, parce que la question posée est
-                  « est-ce que ça s'affiche proprement », et qu'aucune
-                  assertion ne sait répondre à ça.
+      Robustness  assertions that run without a terminal (-SkipVisual). They
+                  check that nothing throws and that the contracts hold.
+      Rendering   output to inspect BY EYE (-OnlyVisual). No assertion: the human
+                  decides, because the question asked is "does it display
+                  cleanly", and no assertion can answer that.
 
-    Le volet Rendu n'a de sens que dans un VRAI terminal. En sortie redirigée,
-    Write-Progress ne dessine rien du tout : le volet Bar y serait vide et la
-    comparaison serait truquée en faveur de Text.
+    The Rendering part only makes sense in a REAL terminal. With redirected
+    output, Write-Progress draws nothing at all: the Bar part would be empty and
+    the comparison rigged in favour of Text.
 #>
 
 #Requires -Version 5.1
@@ -33,10 +32,10 @@ function Assert-Check {
         [Parameter(Mandatory = $true)][scriptblock]$Body
     )
 
-    # Le libellé est imprimé APRÈS l'exécution, en une ligne complète. Ouvrir
-    # une ligne partielle avant d'appeler le code testé produit du texte écrasé
-    # dès qu'une région de progression se redessine dedans — piège payé une
-    # fois dans PS7-Core, pas deux.
+    # The label is printed AFTER the run, as one complete line. Opening a partial
+    # line before calling the tested code produces overwritten text as soon as a
+    # progress region is redrawn inside it - a trap paid for once in PS7-Core, not
+    # twice.
     $ok = $false
     $err = $null
     try { $ok = (& $Body) -ne $false }
@@ -60,7 +59,7 @@ function Write-ScenarioTitle {
     Write-Host ""
     Write-Host ("=" * 78) -ForegroundColor Cyan
     Write-Host "  $Text" -ForegroundColor Cyan
-    if ($Watch) { Write-Host "  A REGARDER : $Watch" -ForegroundColor DarkCyan }
+    if ($Watch) { Write-Host "  LOOK AT: $Watch" -ForegroundColor DarkCyan }
     Write-Host ("=" * 78) -ForegroundColor Cyan
 }
 
@@ -79,295 +78,293 @@ function Invoke-UiProgressChecks {
 
     $null = Initialize-EnhancedUI -ProgressStyle $ProgressStyle
 
-    # Les helpers internes (Get-ClampedPercentPS5...) ne sont pas exportes. Pour
-    # les atteindre il faut la portee du sous-module — et apres l'import du
-    # meta-module, PS5-Core.UI n'est PAS un module de premier niveau :
-    # Get-Module PS5-Core.UI retourne $null. On passe par NestedModules.
+    # The internal helpers (Get-ClampedPercentPS5...) are not exported. Reaching
+    # them requires the submodule scope - and after importing the meta-module,
+    # PS5-Core.UI is NOT a top-level module: Get-Module PS5-Core.UI returns $null.
+    # Go through NestedModules.
     $uiModule = @((Get-Module PS5-Core).NestedModules | Where-Object { $_.Name -eq 'PS5-Core.UI' })[0]
     if (-not $uiModule) { $uiModule = Get-Module PS5-Core.UI }
 
     Write-Host ""
-    Write-Host "Strategie : $ProgressStyle" -ForegroundColor Magenta
-    Write-Host "Hote      : $($PSVersionTable.PSVersion) ($($PSVersionTable.PSEdition))"
-    Write-Host "Sortie redirigee : $([Console]::IsOutputRedirected)   Entree redirigee : $([Console]::IsInputRedirected)"
+    Write-Host "Strategy: $ProgressStyle" -ForegroundColor Magenta
+    Write-Host "Host    : $($PSVersionTable.PSVersion) ($($PSVersionTable.PSEdition))"
+    Write-Host "Output redirected: $([Console]::IsOutputRedirected)   Input redirected: $([Console]::IsInputRedirected)"
 
-    # Cadence : sans pause, tout défile trop vite pour qu'un œil humain juge
-    # quoi que ce soit. 15 ms est assez lent pour voir, assez rapide pour que
-    # la passe complète tienne en une poignée de secondes.
+    # Pace: without a pause, everything scrolls too fast for a human eye to judge
+    # anything. 15 ms is slow enough to see, fast enough for the whole pass to fit
+    # in a handful of seconds.
     $tick = 15
 
-    #region Robustesse
+    #region Robustness
     if (-not $OnlyVisual) {
         Write-Host ""
         Write-Host ("-" * 78) -ForegroundColor DarkGray
-        Write-Host "  Robustesse" -ForegroundColor White
+        Write-Host "  Robustness" -ForegroundColor White
         Write-Host ("-" * 78) -ForegroundColor DarkGray
 
-        Assert-Check "Get-UIContext expose la strategie reellement active" {
+        Assert-Check "Get-UIContext exposes the strategy actually active" {
             (Get-UIContext).ProgressStyle -eq $ProgressStyle
         }
 
-        Assert-Check "Total = 0 ne leve pas et ne divise pas par zero" {
+        Assert-Check "Total = 0 neither throws nor divides by zero" {
             Write-ProgressBar -Activity "Zero" -Current 0 -Total 0
             Write-ProgressBar -Activity "Zero" -Completed
             $true
         }
 
-        Assert-Check "acces a la portee du sous-module imbrique" {
+        Assert-Check "access to the nested submodule scope" {
             $null -ne $uiModule
         }
 
-        Assert-Check "Current negatif est borne a 0" {
+        Assert-Check "negative Current is clamped to 0" {
             (& $uiModule { param($c, $t) Get-ClampedPercentPS5 -Current $c -Total $t } -50 100) -eq 0
         }
 
-        Assert-Check "Current au-dela de Total est borne a 100" {
+        Assert-Check "Current beyond Total is clamped to 100" {
             (& $uiModule { param($c, $t) Get-ClampedPercentPS5 -Current $c -Total $t } 500 100) -eq 100
         }
 
-        Assert-Check "Total = 0 donne 0 pour cent, sans division par zero" {
+        Assert-Check "Total = 0 gives 0 percent, without division by zero" {
             (& $uiModule { param($c, $t) Get-ClampedPercentPS5 -Current $c -Total $t } 5 0) -eq 0
         }
 
-        Assert-Check "Completed sans progression prealable ne leve pas" {
-            Write-ProgressBar -Activity "Jamais commencee" -Completed
+        Assert-Check "Completed without prior progress does not throw" {
+            Write-ProgressBar -Activity "Never started" -Completed
             $true
         }
 
-        Assert-Check "Activity vide est refusee par la liaison de parametre" {
-            # $null / '' passes EXPLICITEMENT : omettre un parametre obligatoire
-            # ouvrirait une invite interactive en terminal reel et figerait la
-            # suite. On verifie le refus, on ne le provoque pas par omission.
+        Assert-Check "empty Activity is refused by parameter binding" {
+            # $null / '' passed EXPLICITLY: omitting a mandatory parameter would open
+            # an interactive prompt in a real terminal and hang the suite. Check the
+            # refusal, do not trigger it by omission.
             try { Write-ProgressBar -Activity '' -Current 1 -Total 2; return $false }
             catch { return $true }
         }
 
-        Assert-Check "Write-StatusMessage accepte `$null sans figer" {
+        Assert-Check "Write-StatusMessage accepts `$null without hanging" {
             Write-StatusMessage $null -Type Info
             $true
         }
 
-        Assert-Check "Write-StatusMessage accepte une chaine vide" {
+        Assert-Check "Write-StatusMessage accepts an empty string" {
             Write-StatusMessage '' -Type Info
             $true
         }
 
-        Assert-Check "les six types de message sont acceptes" {
+        Assert-Check "the six message types are accepted" {
             foreach ($t in 'Info', 'Success', 'Warning', 'Error', 'Skipped', 'Debug') {
                 Write-StatusMessage "type $t" -Type $t
             }
             $true
         }
 
-        Assert-Check "un type inconnu est refuse par le ValidateSet" {
-            try { Write-StatusMessage 'x' -Type 'Inexistant'; return $false }
+        Assert-Check "an unknown type is refused by the ValidateSet" {
+            try { Write-StatusMessage 'x' -Type 'Nonexistent'; return $false }
             catch { return $true }
         }
 
-        Assert-Check "le balisage facon Spectre sort en litteral, sans etre interprete" {
-            # PS5-Core n'a pas de moteur de markup : '[red]x[/]' doit s'imprimer
-            # tel quel. Si un jour on en ajoutait un, ce test le signalerait.
-            Write-StatusMessage '[red]texte litteral[/] et [[double]]' -Type Info
+        Assert-Check "Spectre-style markup is printed literally, not interpreted" {
+            # PS5-Core has no markup engine: '[red]x[/]' must be printed as is. If one
+            # were ever added, this test would report it.
+            Write-StatusMessage '[red]literal text[/] and [[double]]' -Type Info
             $true
         }
 
-        Assert-Check "un titre plus large que la console ne leve pas" {
+        Assert-Check "a title wider than the console does not throw" {
             Write-Header ("T" * 400)
             $true
         }
 
-        Assert-Check "Write-Header accepte une couleur invalide et retombe sur Cyan" {
-            Write-Header "Couleur invalide" -Color 'CouleurQuiNexistePas'
+        Assert-Check "Write-Header accepts an invalid color and falls back to Cyan" {
+            Write-Header "Invalid color" -Color 'ColorThatDoesNotExist'
             $true
         }
 
-        Assert-Check "Read-Selection avec une collection vide retourne vide" {
-            (@(Read-Selection -Items @() -Message 'vide')).Count -eq 0
+        Assert-Check "Read-Selection with an empty collection returns empty" {
+            (@(Read-Selection -Items @() -Message 'empty')).Count -eq 0
         }
 
-        Assert-Check "Read-Selection avec entree redirigee conserve tout" {
-            # Ne vaut QUE si l'entree est reellement redirigee : sinon la
-            # fonction pose une vraie question a l'utilisateur, qu'aucune
-            # assertion ne peut piloter.
+        Assert-Check "Read-Selection with redirected input keeps everything" {
+            # Only valid if the input really is redirected: otherwise the function asks
+            # the user a real question, which no assertion can drive.
             if (-not [Console]::IsInputRedirected) {
-                Write-Host "    (ignore : entree non redirigee)" -ForegroundColor DarkGray
+                Write-Host "    (skipped: input not redirected)" -ForegroundColor DarkGray
                 return $true
             }
-            (@(Read-Selection -Items @('a', 'b', 'c') -Message 'garder')).Count -eq 3
+            (@(Read-Selection -Items @('a', 'b', 'c') -Message 'keep')).Count -eq 3
         }
 
-        Assert-Check "Start-ProgressScope refuse l'imbrication" {
+        Assert-Check "Start-ProgressScope refuses nesting" {
             try { Start-ProgressScope { Start-ProgressScope { } }; return $false }
             catch { return $true }
         }
 
-        Assert-Check "Start-ProgressScope remet l'etat a plat apres une exception" {
+        Assert-Check "Start-ProgressScope resets the state after an exception" {
             try { Start-ProgressScope { throw 'boom' } } catch { }
-            # Si la sentinelle etait restee levee, ce second scope leverait.
+            # If the sentinel had stayed raised, this second scope would throw.
             Start-ProgressScope { $true }
         }
 
-        Assert-Check "Start-ProgressScope propage la sortie du scriptblock" {
-            (Start-ProgressScope { 'valeur' }) -eq 'valeur'
+        Assert-Check "Start-ProgressScope propagates the scriptblock output" {
+            (Start-ProgressScope { 'value' }) -eq 'value'
         }
 
-        Assert-Check "Start-ProgressScope refuse un scriptblock `$null" {
+        Assert-Check "Start-ProgressScope refuses a `$null scriptblock" {
             try { Start-ProgressScope -ScriptBlock $null; return $false }
             catch { return $true }
         }
 
-        # --- Start-Spinner : contrat et parite avec PS7-Core ---------------
+        # --- Start-Spinner: contract and parity with PS7-Core --------------
 
-        Assert-Check "Start-Spinner propage la sortie du scriptblock" {
-            (Start-Spinner -Message 'travail' -ScriptBlock { 'valeur-de-retour' }) -eq 'valeur-de-retour'
+        Assert-Check "Start-Spinner propagates the scriptblock output" {
+            (Start-Spinner -Message 'work' -ScriptBlock { 'return-value' }) -eq 'return-value'
         }
 
-        Assert-Check "Start-Spinner refuse l imbrication" {
+        Assert-Check "Start-Spinner refuses nesting" {
             try { Start-Spinner -Message 'a' -ScriptBlock { Start-Spinner -Message 'b' -ScriptBlock { } }; return $false }
             catch { return $true }
         }
 
-        Assert-Check "Start-Spinner et Start-ProgressScope se refusent mutuellement" {
-            # Les deux sens sont refuses explicitement, comme dans PS7-Core ou la
-            # contrainte vient de Spectre : la surface publique des deux
-            # bibliotheques doit rester la meme.
-            $unSens = $false
-            $autreSens = $false
-            try { Start-ProgressScope { Start-Spinner -Message 'x' -ScriptBlock { } } } catch { $unSens = $true }
-            try { Start-Spinner -Message 'x' -ScriptBlock { Start-ProgressScope { } } } catch { $autreSens = $true }
-            $unSens -and $autreSens
+        Assert-Check "Start-Spinner and Start-ProgressScope refuse each other" {
+            # Both directions are refused explicitly, as in PS7-Core where the
+            # constraint comes from Spectre: the public surface of the two libraries
+            # must stay the same.
+            $oneWay = $false
+            $otherWay = $false
+            try { Start-ProgressScope { Start-Spinner -Message 'x' -ScriptBlock { } } } catch { $oneWay = $true }
+            try { Start-Spinner -Message 'x' -ScriptBlock { Start-ProgressScope { } } } catch { $otherWay = $true }
+            $oneWay -and $otherWay
         }
 
-        Assert-Check "Start-Spinner remet l etat a plat apres une exception" {
-            try { Start-Spinner -Message 'travail' -ScriptBlock { throw 'boum' } } catch { }
-            # Un second appel doit reussir : sinon le sentinelle est reste arme.
-            Start-Spinner -Message 'travail' -ScriptBlock { } | Out-Null
+        Assert-Check "Start-Spinner resets the state after an exception" {
+            try { Start-Spinner -Message 'work' -ScriptBlock { throw 'boom' } } catch { }
+            # A second call must succeed: otherwise the sentinel stayed armed.
+            Start-Spinner -Message 'work' -ScriptBlock { } | Out-Null
             return $true
         }
 
-        Assert-Check "Start-Spinner refuse un scriptblock `$null" {
-            try { Start-Spinner -Message 'travail' -ScriptBlock $null; return $false }
+        Assert-Check "Start-Spinner refuses a `$null scriptblock" {
+            try { Start-Spinner -Message 'work' -ScriptBlock $null; return $false }
             catch { return $true }
         }
 
-        # --- Invites : contrat non interactif -----------------------------
+        # --- Prompts: non-interactive contract ----------------------------
 
-        Assert-Check "Read-Confirmation avec entree redirigee rend le defaut" {
-            # Valide uniquement quand stdin EST redirige : sinon la fonction
-            # affiche une vraie invite et attend une saisie, ce qu une assertion
-            # ne peut ni piloter ni interpreter.
+        Assert-Check "Read-Confirmation with redirected input returns the default" {
+            # Only valid when stdin IS redirected: otherwise the function shows a real
+            # prompt and waits for input, which an assertion can neither drive nor
+            # interpret.
             if (-not [Console]::IsInputRedirected) { return "SKIP" }
-            ((Read-Confirmation -Message 'continuer ?') -eq $false) -and
-            ((Read-Confirmation -Message 'continuer ?' -DefaultValue $true) -eq $true)
+            ((Read-Confirmation -Message 'continue?') -eq $false) -and
+            ((Read-Confirmation -Message 'continue?' -DefaultValue $true) -eq $true)
         }
 
-        Assert-Check "Read-TextInput avec entree redirigee rend -Default" {
+        Assert-Check "Read-TextInput with redirected input returns -Default" {
             if (-not [Console]::IsInputRedirected) { return "SKIP" }
-            (Read-TextInput -Message 'nom ?' -Default 'repli') -eq 'repli'
+            (Read-TextInput -Message 'name?' -Default 'fallback') -eq 'fallback'
         }
 
-        Assert-Check "Read-TextInput redirige sans -Default leve" {
+        Assert-Check "Read-TextInput redirected without -Default throws" {
             if (-not [Console]::IsInputRedirected) { return "SKIP" }
-            try { Read-TextInput -Message 'nom ?' | Out-Null; return $false }
+            try { Read-TextInput -Message 'name?' | Out-Null; return $false }
             catch { return $true }
         }
 
-        Assert-Check "le piege de portee enfant se comporte comme dans PS7-Core" {
-            # Reaffectation : perdue a la sortie. Mutation d'objet : conservee.
-            # C'est la parite qui compte, pas le comportement en soi.
-            # La valeur vue DANS le scope est rangee dans le sac, qui survit :
-            # sans cette relecture, le cas passerait aussi si l'affectation
-            # n'avait aucun effet, et ne prouverait pas que c'est la SORTIE qui
-            # la perd.
-            $compteur = 0
-            $sac = @{ n = 0 }
+        Assert-Check "the child-scope trap behaves as in PS7-Core" {
+            # Reassignment: lost on exit. Object mutation: kept.
+            # What matters is parity, not the behaviour itself.
+            # The value seen INSIDE the scope is stored in the bag, which survives:
+            # without reading it back, the case would also pass if the assignment had
+            # no effect, and would not prove that it is the EXIT that loses it.
+            $counter = 0
+            $bag = @{ n = 0 }
             Start-ProgressScope {
-                $compteur = 99
-                $sac['vu'] = $compteur
-                $sac['n'] = 42
+                $counter = 99
+                $bag['seen'] = $counter
+                $bag['n'] = 42
             } | Out-Null
-            ($compteur -eq 0) -and ($sac['vu'] -eq 99) -and ($sac['n'] -eq 42)
+            ($counter -eq 0) -and ($bag['seen'] -eq 99) -and ($bag['n'] -eq 42)
         }
 
         if ($ProgressStyle -eq 'Text') {
-            Assert-Check "Text : une seule ligne par palier de 10 pour cent" {
-                # Mesure par la SORTIE, pas en fouillant l'etat interne : depuis
-                # PS 5.0, Write-Host passe par le flux d'information, donc 6>&1
-                # le capture. Sans le garde-fou, 200 appels donneraient 200
-                # lignes et la progression noierait la sortie utile.
-                $lignes = @(& {
+            Assert-Check "Text: a single line per 10 percent step" {
+                # Measured through the OUTPUT, not by digging into the internal state:
+                # since PS 5.0, Write-Host goes through the information stream, so
+                # 6>&1 captures it. Without the guard, 200 calls would give 200 lines
+                # and progress would drown the useful output.
+                $lines = @(& {
                         for ($i = 1; $i -le 200; $i++) {
-                            Write-ProgressBar -Activity 'Palier' -Current $i -Total 200
+                            Write-ProgressBar -Activity 'Step' -Current $i -Total 200
                         }
-                        Write-ProgressBar -Activity 'Palier' -Completed
+                        Write-ProgressBar -Activity 'Step' -Completed
                     } 6>&1)
 
-                $paliers = @($lignes | Where-Object { "$_" -match 'Palier' })
-                Write-Host "    ($($paliers.Count) ligne(s) pour 200 appels)" -ForegroundColor DarkGray
-                $paliers.Count -le 12 -and $paliers.Count -ge 2
+                $steps = @($lines | Where-Object { "$_" -match 'Step' })
+                Write-Host "    ($($steps.Count) line(s) for 200 calls)" -ForegroundColor DarkGray
+                $steps.Count -le 12 -and $steps.Count -ge 2
             }
         }
         else {
-            Write-Host "  [Text : une seule ligne par palier de 10 pour cent    ] SKIP" -ForegroundColor Yellow
+            Write-Host "  [Text: a single line per 10 percent step                   ] SKIP" -ForegroundColor Yellow
         }
 
         Write-Host ""
-        Write-Host ("  Robustesse : PASS {0}  FAIL {1}" -f $script:CheckStats.Pass, $script:CheckStats.Fail) -ForegroundColor $(if ($script:CheckStats.Fail -gt 0) { 'Red' } else { 'Green' })
+        Write-Host ("  Robustness: PASS {0}  FAIL {1}" -f $script:CheckStats.Pass, $script:CheckStats.Fail) -ForegroundColor $(if ($script:CheckStats.Fail -gt 0) { 'Red' } else { 'Green' })
         if ($script:CheckFailures.Count -gt 0) {
             foreach ($f in $script:CheckFailures) { Write-Host "    - $f" -ForegroundColor Red }
         }
     }
     #endregion
 
-    #region Rendu
+    #region Rendering
     if (-not $SkipVisual) {
 
         if ([Console]::IsOutputRedirected) {
             Write-Host ""
-            Write-Host "AVERTISSEMENT : sortie redirigee. Write-Progress ne dessine RIEN dans ce mode," -ForegroundColor Yellow
-            Write-Host "la comparaison serait faussee en faveur de Text. Relancez dans un vrai terminal." -ForegroundColor Yellow
+            Write-Host "WARNING: output is redirected. Write-Progress draws NOTHING in this mode," -ForegroundColor Yellow
+            Write-Host "the comparison would be skewed in favour of Text. Run again in a real terminal." -ForegroundColor Yellow
         }
 
-        Write-ScenarioTitle "1. Les six types de message" "les prefixes et les couleurs, rien d'autre"
+        Write-ScenarioTitle "1. The six message types" "the prefixes and the colors, nothing else"
         foreach ($t in 'Info', 'Success', 'Warning', 'Error', 'Skipped', 'Debug') {
-            Write-StatusMessage "Message de type $t" -Type $t
+            Write-StatusMessage "Message of type $t" -Type $t
         }
 
-        Write-ScenarioTitle "2. Progression seule" "l'avancee, et ce qu'il RESTE une fois termine"
+        Write-ScenarioTitle "2. Progress alone" "the advance, and what is LEFT once completed"
         Start-ProgressScope {
             for ($i = 1; $i -le 120; $i++) {
-                Write-ProgressBar -Activity "Analyse" -Current $i -Total 120 -Status "element $i"
+                Write-ProgressBar -Activity "Analysis" -Current $i -Total 120 -Status "item $i"
                 Start-Sleep -Milliseconds $tick
             }
-            Write-ProgressBar -Activity "Analyse" -Completed
+            Write-ProgressBar -Activity "Analysis" -Completed
         }
-        Write-Host "<- au-dessus de cette ligne : reste-t-il une trace de la progression ?" -ForegroundColor DarkCyan
+        Write-Host "<- above this line: is there any trace of the progress left?" -ForegroundColor DarkCyan
 
-        Write-ScenarioTitle "3. Progression + messages entrelaces" "LE cas critique : lignes ecrasees, ordre melange, decalages"
+        Write-ScenarioTitle "3. Progress + interleaved messages" "THE critical case: overwritten lines, mixed order, shifts"
         Start-ProgressScope {
             for ($i = 1; $i -le 120; $i++) {
-                Write-ProgressBar -Activity "Traitement" -Current $i -Total 120
+                Write-ProgressBar -Activity "Processing" -Current $i -Total 120
                 if ($i % 12 -eq 0) {
-                    Write-StatusMessage "element $i traite" -Type Success
+                    Write-StatusMessage "item $i processed" -Type Success
                 }
                 Start-Sleep -Milliseconds $tick
             }
-            Write-ProgressBar -Activity "Traitement" -Completed
+            Write-ProgressBar -Activity "Processing" -Completed
         }
 
-        Write-ScenarioTitle "4. Deux activites simultanees" "les deux avancent-elles lisiblement, ou se marchent-elles dessus ?"
+        Write-ScenarioTitle "4. Two simultaneous activities" "do both advance legibly, or do they step on each other?"
         Start-ProgressScope {
             for ($i = 1; $i -le 100; $i++) {
-                Write-ProgressBar -Activity "Lecture" -Current $i -Total 100 -Id 1
-                Write-ProgressBar -Activity "Ecriture" -Current (101 - $i) -Total 100 -Id 2
+                Write-ProgressBar -Activity "Reading" -Current $i -Total 100 -Id 1
+                Write-ProgressBar -Activity "Writing" -Current (101 - $i) -Total 100 -Id 2
                 Start-Sleep -Milliseconds $tick
             }
-            Write-ProgressBar -Activity "Lecture" -Id 1 -Completed
-            Write-ProgressBar -Activity "Ecriture" -Id 2 -Completed
+            Write-ProgressBar -Activity "Reading" -Id 1 -Completed
+            Write-ProgressBar -Activity "Writing" -Id 2 -Completed
         }
 
-        Write-ScenarioTitle "5. Ligne partielle + progression" "motif CONNU comme destructeur dans PS7-Core"
-        Write-Host "  Verification en cours : " -NoNewline
+        Write-ScenarioTitle "5. Partial line + progress" "pattern KNOWN to be destructive in PS7-Core"
+        Write-Host "  Verification in progress: " -NoNewline
         Start-ProgressScope {
             for ($i = 1; $i -le 60; $i++) {
                 Write-ProgressBar -Activity "Verification" -Current $i -Total 60
@@ -375,28 +372,28 @@ function Invoke-UiProgressChecks {
             }
             Write-ProgressBar -Activity "Verification" -Completed
         }
-        Write-Host "termine."
-        Write-Host "<- la ligne ci-dessus est-elle intacte, ou coupee/ecrasee ?" -ForegroundColor DarkCyan
+        Write-Host "done."
+        Write-Host "<- is the line above intact, or cut/overwritten?" -ForegroundColor DarkCyan
 
         if ($Thorough) {
-            Write-ScenarioTitle "6. Charge d'impression (-Thorough)" "un message PAR item : la progression tient-elle ?"
+            Write-ScenarioTitle "6. Printing load (-Thorough)" "one message PER item: does the progress hold up?"
             Start-ProgressScope {
                 for ($i = 1; $i -le 400; $i++) {
-                    Write-ProgressBar -Activity "Charge" -Current $i -Total 400
-                    Write-StatusMessage "ligne $i" -Type Debug
+                    Write-ProgressBar -Activity "Load" -Current $i -Total 400
+                    Write-StatusMessage "line $i" -Type Debug
                 }
-                Write-ProgressBar -Activity "Charge" -Completed
+                Write-ProgressBar -Activity "Load" -Completed
             }
         }
         else {
             Write-Host ""
-            Write-Host "  (scenario 6, charge d'impression : ajouter -Thorough)" -ForegroundColor DarkGray
+            Write-Host "  (scenario 6, printing load: add -Thorough)" -ForegroundColor DarkGray
         }
 
         Write-Host ""
         Write-Host ("=" * 78) -ForegroundColor Magenta
-        Write-Host "  Strategie testee : $ProgressStyle" -ForegroundColor Magenta
-        Write-Host "  Remontez la sortie : la trace de progression est-elle encore la ?" -ForegroundColor Magenta
+        Write-Host "  Strategy tested: $ProgressStyle" -ForegroundColor Magenta
+        Write-Host "  Scroll back up: is the progress trace still there?" -ForegroundColor Magenta
         Write-Host ("=" * 78) -ForegroundColor Magenta
     }
     #endregion

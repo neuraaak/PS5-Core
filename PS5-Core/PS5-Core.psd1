@@ -76,18 +76,18 @@
             ProjectUri   = 'https://github.com/neuraaak/PS5-Core'
             ReleaseNotes = @'
 1.2.1
-- Premiere version publiee sur la PowerShell Gallery. Aucun changement de code.
-- Manifestes : LicenseUri et ProjectUri renseignes.
+- First version published on the PowerShell Gallery. No code change.
+- Manifests: LicenseUri and ProjectUri filled in.
 
 1.2.0
-- PS5-Core.UI : Read-Confirmation, Read-TextInput et Start-Spinner, portes
-  depuis PS7-Core.
-- PS5-Core.Runtime : la journalisation n'herite plus d'un -WhatIf de l'appelant.
+- PS5-Core.UI: Read-Confirmation, Read-TextInput and Start-Spinner, ported
+  from PS7-Core.
+- PS5-Core.Runtime: logging no longer inherits a -WhatIf from the caller.
 
 1.1.0
-- PS5-Core.Runtime : logging fichier opt-in (Initialize-Logging, Write-Log,
-  Get-LogContext), surface identique a PS7-Core.
-- PS5-Core.UI : Write-StatusMessage et Write-Header alimentent le log.
+- PS5-Core.Runtime: opt-in file logging (Initialize-Logging, Write-Log,
+  Get-LogContext), same surface as PS7-Core.
+- PS5-Core.UI: Write-StatusMessage and Write-Header feed the log.
 
 v1.0.0
 - Port of PS7-Core to Windows PowerShell 5.1, same public surface.

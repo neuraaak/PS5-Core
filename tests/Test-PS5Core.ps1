@@ -1,25 +1,25 @@
 ﻿<#
 .SYNOPSIS
-    Suite de tests automatisés pour PS5-Core.
+    Automated test suite for PS5-Core.
 
 .DESCRIPTION
-    Vérifie PS5-Core.Runtime (garde 5.1), PS5-Core.UI (contrats et sélection de
-    dossiers) et PS5-Core.Crypto (hachage comparé à des vecteurs de référence
-    publics, pas à une seconde exécution du même code).
+    Checks PS5-Core.Runtime (5.1 guard), PS5-Core.UI (contracts and folder
+    selection) and PS5-Core.Crypto (hashing compared with public reference
+    vectors, not with a second run of the same code).
 
-    La suite doit passer dans les DEUX stratégies de progression. Les cas qui
-    inspectent des internes propres à une stratégie s'ignorent proprement dans
-    l'autre passe. Elle ne juge aucun RENDU : c'est le rôle de
-    Show-UiProgress.Bar.ps1 / .Text.ps1, en terminal réel.
+    The suite must pass in BOTH progress strategies. Cases that inspect internals
+    specific to one strategy are skipped cleanly in the other pass. It judges no
+    RENDERING: that is the role of Show-UiProgress.Bar.ps1 / .Text.ps1, in a real
+    terminal.
 
 .PARAMETER ProgressStyle
-    Stratégie à tester. Bar (défaut) ou Text.
+    Strategy to test. Bar (default) or Text.
 
 .PARAMETER OnlyRuntime
-    N'exécute que les tests PS5-Core.Runtime.
+    Runs only the PS5-Core.Runtime tests.
 
 .PARAMETER OnlyUI
-    N'exécute que les tests PS5-Core.UI.
+    Runs only the PS5-Core.UI tests.
 
 .EXAMPLE
     .\Test-PS5Core.ps1
@@ -60,9 +60,9 @@ function Test-Case {
         [Parameter(Mandatory)][string]$Name,
         [Parameter(Mandatory)][scriptblock]$Body
     )
-    # Libellé imprimé APRÈS l'exécution : ouvrir une ligne partielle avant
-    # d'appeler le code testé produit du texte écrasé dès qu'une région de
-    # progression se redessine dedans.
+    # Label printed AFTER the run: opening a partial line before calling the tested
+    # code produces overwritten text as soon as a progress region is redrawn inside
+    # it.
     try {
         $result = & $Body
         if ($result -is [string] -and $result -eq 'SKIP') {
@@ -89,9 +89,9 @@ function Test-Case {
 
 function Test-Rejects {
     <#
-        Vrai quand l'appel leve POUR UNE RAISON METIER. Un simple try/catch ne
-        suffit pas : une commande absente leve elle aussi, ce qui ferait passer
-        au vert un test ecrit avant la fonction — sans rien prouver.
+        True when the call throws FOR A BUSINESS REASON. A plain try/catch is not
+        enough: a missing command throws too, which would turn green a test written
+        before the function - without proving anything.
     #>
     param([Parameter(Mandatory)][scriptblock]$Body)
 
@@ -145,22 +145,22 @@ $null = Initialize-EnhancedUI -ProgressStyle $ProgressStyle
 if (-not $OnlyUI) {
     Write-TestHeader "PS5-Core.Runtime - Assert-PowerShell5"
 
-    Test-Case "no-op sous l'hote courant (5.1 est un plancher)" {
+    Test-Case "no-op on the current host (5.1 is a floor)" {
         try { Assert-PowerShell5; return $true } catch { return $false }
     }
 
-    Test-Case "no-op avec un plancher volontairement bas" {
+    Test-Case "no-op with a deliberately low floor" {
         try { Assert-PowerShell5 -MinimumVersion '3.0'; return $true } catch { return $false }
     }
 
-    Test-Case "leve quand l'hote est sous le plancher demande" {
+    Test-Case "throws when the host is below the requested floor" {
         try { Assert-PowerShell5 -MinimumVersion '99.0'; return $false }
         catch { return ($_.Exception.Message -match '99\.0') }
     }
 
-    Test-Case "le garde passe aussi sous PowerShell 7 (plancher, pas plafond)" {
-        # Le garde repond 'assez recent ?', jamais 'est-ce Windows PowerShell ?'.
-        # Sous PS7 il doit donc passer : c'est la definition d'un plancher.
+    Test-Case "the guard also passes under PowerShell 7 (floor, not ceiling)" {
+        # The guard answers 'recent enough?', never 'is this Windows PowerShell?'.
+        # Under PS7 it must therefore pass: that is the definition of a floor.
         try { Assert-PowerShell5; return $true } catch { return $false }
     }
 }
@@ -210,7 +210,7 @@ if (-not $OnlyUI) {
         $p = Join-Path $sub 'ok-then-broken.log'
         Initialize-Logging -Path $p
         Write-Log -Message 'first'
-        # Le repertoire parent disparait : l'ecriture suivante ne peut pas aboutir.
+        # The parent directory disappears: the next write cannot succeed.
         Remove-Item -Path $sub -Recurse -Force
         try {
             Write-Log -Message 'boom' -WarningAction SilentlyContinue
@@ -279,113 +279,113 @@ if (-not $OnlyUI) {
 ################################################################################
 
 if (-not $OnlyRuntime) {
-    Write-TestHeader "PS5-Core.UI - contrats"
+    Write-TestHeader "PS5-Core.UI - contracts"
 
-    Test-Case "Get-UIContext expose la strategie active" {
+    Test-Case "Get-UIContext exposes the active strategy" {
         (Get-UIContext).ProgressStyle -eq $ProgressStyle
     }
 
-    Test-Case "Get-UIContext signale l'initialisation" {
+    Test-Case "Get-UIContext reports the initialization" {
         (Get-UIContext).Initialized -eq $true
     }
 
-    Test-Case "Initialize-EnhancedUI refuse une strategie inconnue" {
-        try { Initialize-EnhancedUI -ProgressStyle 'Inexistante' | Out-Null; return $false }
+    Test-Case "Initialize-EnhancedUI refuses an unknown strategy" {
+        try { Initialize-EnhancedUI -ProgressStyle 'Nonexistent' | Out-Null; return $false }
         catch { return $true }
     }
 
-    Test-Case "Initialize-EnhancedUI sans parametre ne re-resout pas" {
-        $avant = (Get-UIContext).ProgressStyle
+    Test-Case "Initialize-EnhancedUI without a parameter does not re-resolve" {
+        $before = (Get-UIContext).ProgressStyle
         $null = Initialize-EnhancedUI
-        (Get-UIContext).ProgressStyle -eq $avant
+        (Get-UIContext).ProgressStyle -eq $before
     }
 
-    Test-Case "Write-StatusMessage declare AllowNull ET AllowEmptyString" {
-        # Contrat verifie par les metadonnees : sans les DEUX, passer `$null a un
-        # parametre Mandatory ouvre une invite et fige le script.
+    Test-Case "Write-StatusMessage declares AllowNull AND AllowEmptyString" {
+        # Contract checked through the metadata: without BOTH, passing `$null to a
+        # Mandatory parameter opens a prompt and hangs the script.
         $attrs = (Get-Command Write-StatusMessage).Parameters['Message'].Attributes
         $hasNull = @($attrs | Where-Object { $_ -is [System.Management.Automation.AllowNullAttribute] }).Count -eq 1
         $hasEmpty = @($attrs | Where-Object { $_ -is [System.Management.Automation.AllowEmptyStringAttribute] }).Count -eq 1
         $hasNull -and $hasEmpty
     }
 
-    Test-Case "Write-StatusMessage accepte `$null sans lever ni figer" {
+    Test-Case "Write-StatusMessage accepts `$null without throwing or hanging" {
         Write-StatusMessage $null -Type Info
         $true
     }
 
-    Test-Case "les six types de message sont acceptes" {
+    Test-Case "the six message types are accepted" {
         foreach ($t in 'Info', 'Success', 'Warning', 'Error', 'Skipped', 'Debug') {
             Write-StatusMessage "type $t" -Type $t
         }
         $true
     }
 
-    Test-Case "aucune fonction publique n'expose de parametre de strategie" {
-        # Le choix depend de l'environnement, pas du site d'appel : si un
-        # parametre de strategie apparaissait ailleurs, ce principe serait rompu.
-        $fautives = @()
+    Test-Case "no public function exposes a strategy parameter" {
+        # The choice depends on the environment, not on the call site: if a strategy
+        # parameter appeared elsewhere, that principle would be broken.
+        $offenders = @()
         foreach ($n in 'Write-StatusMessage', 'Write-ProgressBar', 'Write-Header', 'Write-Summary', 'Read-Selection', 'Read-FolderSelection', 'Start-ProgressScope') {
-            if ((Get-Command $n).Parameters.Keys -contains 'ProgressStyle') { $fautives += $n }
+            if ((Get-Command $n).Parameters.Keys -contains 'ProgressStyle') { $offenders += $n }
         }
-        $fautives.Count -eq 0
+        $offenders.Count -eq 0
     }
 
-    Test-Case "Start-ProgressScope refuse l'imbrication" {
+    Test-Case "Start-ProgressScope refuses nesting" {
         try { Start-ProgressScope { Start-ProgressScope { } }; return $false }
         catch { return $true }
     }
 
-    Test-Case "Start-ProgressScope remet l'etat a plat apres une exception" {
+    Test-Case "Start-ProgressScope resets the state after an exception" {
         try { Start-ProgressScope { throw 'boom' } } catch { }
         Start-ProgressScope { $true }
     }
 
-    Test-Case "Start-ProgressScope ouvre un VRAI scope enfant" {
-        # Parite de piege avec PS7-Core : une reaffectation est perdue, une
-        # mutation d'objet est conservee. Un passe-plat sans scope ferait
-        # 'marcher' ici du code qui casserait une fois porte sous PS7-Core.
-        # La valeur vue DANS le scope est rangee dans le sac, qui survit : sans
-        # cette relecture, le cas passerait aussi si l'affectation n'avait aucun
-        # effet, et ne prouverait donc pas que c'est la SORTIE qui la perd.
-        $compteur = 0
-        $sac = @{ n = 0 }
-        Start-ProgressScope { $compteur = 99; $sac['vu'] = $compteur; $sac['n'] = 42 } | Out-Null
-        ($compteur -eq 0) -and ($sac['vu'] -eq 99) -and ($sac['n'] -eq 42)
+    Test-Case "Start-ProgressScope opens a REAL child scope" {
+        # Trap parity with PS7-Core: a reassignment is lost, an object mutation is
+        # kept. A pass-through without a scope would make code 'work' here that would
+        # break once ported to PS7-Core.
+        # The value seen INSIDE the scope is stored in the bag, which survives:
+        # without reading it back, the case would also pass if the assignment had no
+        # effect, and would not prove that it is the EXIT that loses it.
+        $counter = 0
+        $bag = @{ n = 0 }
+        Start-ProgressScope { $counter = 99; $bag['seen'] = $counter; $bag['n'] = 42 } | Out-Null
+        ($counter -eq 0) -and ($bag['seen'] -eq 99) -and ($bag['n'] -eq 42)
     }
 
-    Test-Case "Write-ProgressBar tolere Total = 0" {
+    Test-Case "Write-ProgressBar tolerates Total = 0" {
         Write-ProgressBar -Activity "Zero" -Current 0 -Total 0
         Write-ProgressBar -Activity "Zero" -Completed
         $true
     }
 
-    Test-Case "Write-Header tolere un titre plus large que la console" {
+    Test-Case "Write-Header tolerates a title wider than the console" {
         Write-Header ("T" * 400)
         $true
     }
 
     if ($ProgressStyle -eq 'Text') {
-        Test-Case "Text : le nombre de lignes est borne par les paliers" {
-            $lignes = @(& {
-                    for ($i = 1; $i -le 200; $i++) { Write-ProgressBar -Activity 'Palier' -Current $i -Total 200 }
-                    Write-ProgressBar -Activity 'Palier' -Completed
+        Test-Case "Text: the number of lines is bounded by the steps" {
+            $lines = @(& {
+                    for ($i = 1; $i -le 200; $i++) { Write-ProgressBar -Activity 'Step' -Current $i -Total 200 }
+                    Write-ProgressBar -Activity 'Step' -Completed
                 } 6>&1)
-            $paliers = @($lignes | Where-Object { "$_" -match 'Palier' })
-            $paliers.Count -le 12 -and $paliers.Count -ge 2
+            $steps = @($lines | Where-Object { "$_" -match 'Step' })
+            $steps.Count -le 12 -and $steps.Count -ge 2
         }
 
-        Test-Case "Text : Completed laisse une trace dans le flux" {
-            $lignes = @(& {
+        Test-Case "Text: Completed leaves a trace in the stream" {
+            $lines = @(& {
                     Write-ProgressBar -Activity 'Trace' -Current 1 -Total 10
                     Write-ProgressBar -Activity 'Trace' -Completed
                 } 6>&1)
-            @($lignes | Where-Object { "$_" -match 'termine' }).Count -eq 1
+            @($lines | Where-Object { "$_" -match 'done' }).Count -eq 1
         }
     }
     else {
-        Test-Case "Text : le nombre de lignes est borne par les paliers" { 'SKIP' }
-        Test-Case "Text : Completed laisse une trace dans le flux" { 'SKIP' }
+        Test-Case "Text: the number of lines is bounded by the steps" { 'SKIP' }
+        Test-Case "Text: Completed leaves a trace in the stream" { 'SKIP' }
     }
 
     Write-TestHeader "PS5-Core.UI - Read-FolderSelection"
@@ -397,30 +397,30 @@ if (-not $OnlyRuntime) {
     }
     New-Item -ItemType Directory -Path (Join-Path (Join-Path $rfsRoot 'kept-a') 'child') -Force | Out-Null
 
-    Test-Case "non interactif retourne les sous-dossiers directs" {
+    Test-Case "non-interactive returns the direct subfolders" {
         (@(Read-FolderSelection -Path $rfsRoot)).Count -eq 3
     }
 
-    Test-Case "les sous-dossiers imbriques ne sont pas retournes" {
+    Test-Case "nested subfolders are not returned" {
         $r = @(Read-FolderSelection -Path $rfsRoot)
         -not ($r -contains (Join-Path (Join-Path $rfsRoot 'kept-a') 'child'))
     }
 
-    Test-Case "les noms exclus sont laisses de cote" {
+    Test-Case "excluded names are left out" {
         $r = @(Read-FolderSelection -Path $rfsRoot -ExcludeName 'excluded-a')
         ($r.Count -eq 2) -and -not ($r -contains (Join-Path $rfsRoot 'excluded-a'))
     }
 
-    Test-Case "l'exclusion est insensible a la casse" {
+    Test-Case "the exclusion is case-insensitive" {
         (@(Read-FolderSelection -Path $rfsRoot -ExcludeName 'EXCLUDED-A')).Count -eq 2
     }
 
-    Test-Case "un chemin inexistant leve" {
-        try { Read-FolderSelection -Path (Join-Path $tempDir 'nexiste-pas') | Out-Null; return $false }
+    Test-Case "a nonexistent path throws" {
+        try { Read-FolderSelection -Path (Join-Path $tempDir 'does-not-exist') | Out-Null; return $false }
         catch { return $true }
     }
 
-    Test-Case "-Interactive avec entree redirigee conserve tout" {
+    Test-Case "-Interactive with redirected input keeps everything" {
         if (-not [Console]::IsInputRedirected) { return 'SKIP' }
         (@(Read-FolderSelection -Path $rfsRoot -ExcludeName 'excluded-a' -Interactive)).Count -eq 2
     }
@@ -434,20 +434,20 @@ if (-not $OnlyRuntime) {
 if (-not $OnlyRuntime) {
     Write-TestHeader "PS5-Core.UI — Read-Confirmation"
 
-    # Ces assertions reposent sur [Console]::IsInputRedirected : dans cet hote de
-    # test stdin EST redirige, donc la garde non interactive tranche et aucune
-    # invite ne bloque la passe.
+    # These assertions rely on [Console]::IsInputRedirected: in this test host stdin
+    # IS redirected, so the non-interactive guard decides and no prompt blocks the
+    # pass.
 
-    Test-Case "entree redirigee rend le defaut false" {
-        (Read-Confirmation -Message 'Continuer ?') -eq $false
+    Test-Case "redirected input returns the false default" {
+        (Read-Confirmation -Message 'Continue?') -eq $false
     }
 
-    Test-Case "entree redirigee rend un -DefaultValue explicite" {
-        (Read-Confirmation -Message 'Continuer ?' -DefaultValue $true) -eq $true
+    Test-Case "redirected input returns an explicit -DefaultValue" {
+        (Read-Confirmation -Message 'Continue?' -DefaultValue $true) -eq $true
     }
 
-    Test-Case "rend un vrai booleen, pas une chaine" {
-        (Read-Confirmation -Message 'Continuer ?' -DefaultValue $true) -is [bool]
+    Test-Case "returns a real boolean, not a string" {
+        (Read-Confirmation -Message 'Continue?' -DefaultValue $true) -is [bool]
     }
 }
 
@@ -459,28 +459,28 @@ if (-not $OnlyRuntime) {
 if (-not $OnlyRuntime) {
     Write-TestHeader "PS5-Core.UI — Read-TextInput"
 
-    Test-Case "entree redirigee rend -Default" {
-        (Read-TextInput -Message 'Nom ?' -Default 'repli') -eq 'repli'
+    Test-Case "redirected input returns -Default" {
+        (Read-TextInput -Message 'Name?' -Default 'fallback') -eq 'fallback'
     }
 
-    Test-Case "entree redirigee sans -Default leve" {
-        Test-Rejects { Read-TextInput -Message 'Nom ?' }
+    Test-Case "redirected input without -Default throws" {
+        Test-Rejects { Read-TextInput -Message 'Name?' }
     }
 
-    Test-Case "un -Default vide est accepte avec -AllowEmpty" {
-        (Read-TextInput -Message 'Nom ?' -Default '' -AllowEmpty) -eq ''
+    Test-Case "an empty -Default is accepted with -AllowEmpty" {
+        (Read-TextInput -Message 'Name?' -Default '' -AllowEmpty) -eq ''
     }
 
-    Test-Case "un -Default vide sans -AllowEmpty leve" {
-        Test-Rejects { Read-TextInput -Message 'Nom ?' -Default '' }
+    Test-Case "an empty -Default without -AllowEmpty throws" {
+        Test-Rejects { Read-TextInput -Message 'Name?' -Default '' }
     }
 
-    Test-Case "un -Default refuse par -Validate leve" {
-        Test-Rejects { Read-TextInput -Message 'Nombre ?' -Default 'abc' -Validate { $_ -match '^\d+$' } }
+    Test-Case "a -Default refused by -Validate throws" {
+        Test-Rejects { Read-TextInput -Message 'Number?' -Default 'abc' -Validate { $_ -match '^\d+$' } }
     }
 
-    Test-Case "un -Default accepte par -Validate est rendu" {
-        (Read-TextInput -Message 'Nombre ?' -Default '42' -Validate { $_ -match '^\d+$' }) -eq '42'
+    Test-Case "a -Default accepted by -Validate is returned" {
+        (Read-TextInput -Message 'Number?' -Default '42' -Validate { $_ -match '^\d+$' }) -eq '42'
     }
 }
 
@@ -492,47 +492,47 @@ if (-not $OnlyRuntime) {
 if (-not $OnlyRuntime) {
     Write-TestHeader "PS5-Core.UI — Start-Spinner"
 
-    Test-Case "rend la valeur du scriptblock" {
-        (Start-Spinner -Message 'Travail' -ScriptBlock { 'fait' }) -eq 'fait'
+    Test-Case "returns the scriptblock value" {
+        (Start-Spinner -Message 'Work' -ScriptBlock { 'finished' }) -eq 'finished'
     }
 
-    Test-Case "refuse l'imbrication" {
+    Test-Case "refuses nesting" {
         Test-Rejects {
-            Start-Spinner -Message 'externe' -ScriptBlock {
-                Start-Spinner -Message 'interne' -ScriptBlock { }
+            Start-Spinner -Message 'outer' -ScriptBlock {
+                Start-Spinner -Message 'inner' -ScriptBlock { }
             }
         }
     }
 
-    Test-Case "refuse d'etre appele dans Start-ProgressScope" {
-        # Contrat repris tel quel de PS7-Core : l'interdit y vient de Spectre, qui
-        # ne sait pas empiler un Status dans un Progress. Il n'y a pas de Spectre
-        # ici, mais la surface publique des deux bibliotheques doit rester la
-        # meme — un script valide sur l'une ne doit pas casser sur l'autre.
+    Test-Case "refuses to be called inside Start-ProgressScope" {
+        # Contract taken as is from PS7-Core: the ban comes from Spectre there, which
+        # cannot stack a Status inside a Progress. There is no Spectre here, but the
+        # public surface of the two libraries must stay the same - a script valid on
+        # one must not break on the other.
         Test-Rejects {
             Start-ProgressScope -ScriptBlock {
-                Start-Spinner -Message 'interne' -ScriptBlock { }
+                Start-Spinner -Message 'inner' -ScriptBlock { }
             }
         }
     }
 
-    Test-Case "refuse Start-ProgressScope a l'interieur" {
+    Test-Case "refuses Start-ProgressScope inside it" {
         Test-Rejects {
-            Start-Spinner -Message 'externe' -ScriptBlock {
+            Start-Spinner -Message 'outer' -ScriptBlock {
                 Start-ProgressScope -ScriptBlock { }
             }
         }
     }
 
-    Test-Case "une erreur du scriptblock se propage" {
-        Test-Rejects { Start-Spinner -Message 'Travail' -ScriptBlock { throw 'boum' } }
+    Test-Case "a scriptblock error propagates" {
+        Test-Rejects { Start-Spinner -Message 'Work' -ScriptBlock { throw 'boom' } }
     }
 
-    Test-Case "l'etat est remis a plat apres un scriptblock en echec" {
-        # Sans nettoyage en finally, le sentinelle resterait arme et ce second
-        # appel echouerait par « imbrication refusee ».
-        try { Start-Spinner -Message 'Travail' -ScriptBlock { throw 'boum' } } catch { }
-        (Start-Spinner -Message 'Travail' -ScriptBlock { 'ok' }) -eq 'ok'
+    Test-Case "the state is reset after a failed scriptblock" {
+        # Without cleanup in finally, the sentinel would stay armed and this second
+        # call would fail with "nesting refused".
+        try { Start-Spinner -Message 'Work' -ScriptBlock { throw 'boom' } } catch { }
+        (Start-Spinner -Message 'Work' -ScriptBlock { 'ok' }) -eq 'ok'
     }
 }
 
@@ -543,10 +543,10 @@ if (-not $OnlyRuntime) {
 ################################################################################
 
 if (-not $OnlyRuntime -and -not $OnlyUI) {
-    Write-TestHeader "PS5-Core.Crypto - hachage"
+    Write-TestHeader "PS5-Core.Crypto - hashing"
 
-    # Vecteurs de reference publics : le hachage est un contrat exact, on compare
-    # a des constantes connues plutot qu'a une seconde execution du meme code.
+    # Public reference vectors: hashing is an exact contract, so compare with known
+    # constants rather than with a second run of the same code.
     $abcSha256 = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
     $abcMd5 = '900150983cd24fb0d6963f7d28e17f72'
 
@@ -556,55 +556,55 @@ if (-not $OnlyRuntime -and -not $OnlyUI) {
     $abcFile = Join-Path $cryptoDir 'abc.txt'
     [System.IO.File]::WriteAllBytes($abcFile, [System.Text.Encoding]::ASCII.GetBytes('abc'))
 
-    # Nom canonique d'un doublon telecharge, et motif joker pour -Path : c'est le
-    # cas qui distingue Test-Path -Path de -LiteralPath.
-    $bracketFile = Join-Path $cryptoDir 'copie[1].txt'
+    # Canonical name of a downloaded duplicate, and a wildcard pattern for -Path: it
+    # is the case that tells Test-Path -Path from -LiteralPath.
+    $bracketFile = Join-Path $cryptoDir 'copy[1].txt'
     [System.IO.File]::WriteAllBytes($bracketFile, [System.Text.Encoding]::ASCII.GetBytes('abc'))
 
-    Test-Case "Get-StringHash SHA256 correspond au vecteur de reference" {
+    Test-Case "Get-StringHash SHA256 matches the reference vector" {
         (Get-StringHash -String 'abc') -eq $abcSha256
     }
 
-    Test-Case "Get-StringHash honore -Algorithm et -UpperCase" {
+    Test-Case "Get-StringHash honours -Algorithm and -UpperCase" {
         ((Get-StringHash -String 'abc' -Algorithm MD5) -eq $abcMd5) -and
         ((Get-StringHash -String 'abc' -UpperCase) -eq $abcSha256.ToUpper())
     }
 
-    Test-Case "Get-StringHash tient compte de l'encodage" {
+    Test-Case "Get-StringHash takes the encoding into account" {
         (Get-StringHash -String 'abc' -Encoding Unicode) -ne $abcSha256
     }
 
-    Test-Case "Get-FileHashExtended correspond au vecteur de reference" {
+    Test-Case "Get-FileHashExtended matches the reference vector" {
         (Get-FileHashExtended -Path $abcFile) -eq $abcSha256
     }
 
-    Test-Case "Get-FileHashExtended hache un nom contenant des crochets" {
+    Test-Case "Get-FileHashExtended hashes a name containing brackets" {
         (Get-FileHashExtended -Path $bracketFile) -eq $abcSha256
     }
 
-    Test-Case "Get-FileHashExtended signale un fichier absent" {
-        $null -eq (Get-FileHashExtended -Path (Join-Path $cryptoDir 'absent.txt') -ErrorAction SilentlyContinue)
+    Test-Case "Get-FileHashExtended reports a missing file" {
+        $null -eq (Get-FileHashExtended -Path (Join-Path $cryptoDir 'missing.txt') -ErrorAction SilentlyContinue)
     }
 
-    Test-Case "Get-FileHashExtended refuse un repertoire" {
+    Test-Case "Get-FileHashExtended refuses a directory" {
         $null -eq (Get-FileHashExtended -Path $cryptoDir -ErrorAction SilentlyContinue)
     }
 
-    Test-Case "Test-FileIntegrity accepte le hash attendu, quelle que soit la casse" {
+    Test-Case "Test-FileIntegrity accepts the expected hash, whatever the case" {
         (Test-FileIntegrity -Path $abcFile -ExpectedHash $abcSha256) -and
         (Test-FileIntegrity -Path $abcFile -ExpectedHash $abcSha256.ToUpper())
     }
 
-    Test-Case "Test-FileIntegrity refuse un hash different" {
+    Test-Case "Test-FileIntegrity refuses a different hash" {
         -not (Test-FileIntegrity -Path $abcFile -ExpectedHash ('0' * 64) -WarningAction SilentlyContinue)
     }
 
-    Test-Case "Test-FileIntegrity compare avec l'algorithme demande" {
+    Test-Case "Test-FileIntegrity compares with the requested algorithm" {
         Test-FileIntegrity -Path $abcFile -ExpectedHash $abcMd5 -Algorithm MD5
     }
 
-    Test-Case "Test-FileIntegrity retourne faux sur un fichier absent" {
-        -not (Test-FileIntegrity -Path (Join-Path $cryptoDir 'absent.txt') -ExpectedHash $abcSha256 -ErrorAction SilentlyContinue)
+    Test-Case "Test-FileIntegrity returns false on a missing file" {
+        -not (Test-FileIntegrity -Path (Join-Path $cryptoDir 'missing.txt') -ExpectedHash $abcSha256 -ErrorAction SilentlyContinue)
     }
 }
 
