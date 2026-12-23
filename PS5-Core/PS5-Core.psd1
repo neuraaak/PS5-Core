@@ -5,7 +5,7 @@
     # Version number of this module. Single source of truth for the whole
     # library: the four manifests move together. The submodules never ship on
     # their own, so a version of their own would inform nobody and only drift.
-    ModuleVersion     = '1.2.1'
+    ModuleVersion     = '1.2.2'
 
     # ID used to uniquely identify this module
     GUID              = '72f309e7-8582-4cb1-8fe9-202e71a4cc43'
@@ -75,6 +75,11 @@
             LicenseUri   = 'https://github.com/neuraaak/PS5-Core/blob/main/LICENSE'
             ProjectUri   = 'https://github.com/neuraaak/PS5-Core'
             ReleaseNotes = @'
+1.2.2
+- All help, comments and messages are now in English.
+- PS5-Core.UI: Read-Confirmation shows [Y/n] / [y/N]; o, oui and non are still
+  accepted. The Text progress strategy ends with "done" instead of "termine".
+
 1.2.1
 - First version published on the PowerShell Gallery. No code change.
 - Manifests: LicenseUri and ProjectUri filled in.

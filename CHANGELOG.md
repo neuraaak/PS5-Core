@@ -7,6 +7,8 @@ the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-23
+
 ### Changed
 
 - The whole repository is now in English: documentation, comments, help, tests
@@ -77,6 +79,7 @@ No code change in the module.
 - Initial PS5-Core, a port of PS7-Core for Windows PowerShell 5.1 (Runtime, UI
   and Crypto modules).
 
-[Unreleased]: https://github.com/neuraaak/PS5-Core/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/neuraaak/PS5-Core/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/neuraaak/PS5-Core/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/neuraaak/PS5-Core/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/neuraaak/PS5-Core/releases/tag/v1.2.0
